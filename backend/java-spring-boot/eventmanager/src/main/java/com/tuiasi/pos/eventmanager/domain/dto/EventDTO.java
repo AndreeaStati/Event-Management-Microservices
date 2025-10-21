@@ -1,0 +1,26 @@
+package com.tuiasi.pos.eventmanager.domain.dto;
+
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+@Data
+@AllArgsConstructor
+@NoArgsConstructor
+@Builder
+public class EventDTO {
+    //@JsonProperty("event_id")
+    private Integer eventId;
+
+    //@JsonProperty("owner_id")
+    private Integer ownerId;
+
+    private String name;
+
+    private String location;
+
+    private String description;
+
+    private Integer seats;
+}

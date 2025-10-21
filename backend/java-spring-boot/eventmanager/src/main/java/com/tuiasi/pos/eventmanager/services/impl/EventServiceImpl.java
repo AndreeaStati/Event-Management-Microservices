@@ -1,0 +1,31 @@
+package com.tuiasi.pos.eventmanager.services.impl;
+
+import com.tuiasi.pos.eventmanager.domain.entities.EventEntity;
+import com.tuiasi.pos.eventmanager.repositories.EventRepository;
+import com.tuiasi.pos.eventmanager.services.EventService;
+import org.hibernate.sql.ast.SqlTreeCreationException;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+import java.util.Optional;
+
+@Service
+public class EventServiceImpl implements EventService {
+
+    private final EventRepository eventRepository;
+
+    public EventServiceImpl(EventRepository eventRepository){
+        this.eventRepository = eventRepository;
+    }
+
+    @Override
+    public List<EventEntity> findAll() {
+        return eventRepository.findAll();
+    }
+
+    @Override
+    public Optional<EventEntity> findById(Integer eventId) {
+        return eventRepository.findById(eventId);
+    }
+}
