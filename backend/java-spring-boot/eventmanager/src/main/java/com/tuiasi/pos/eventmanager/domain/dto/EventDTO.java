@@ -1,5 +1,6 @@
 package com.tuiasi.pos.eventmanager.domain.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -10,10 +11,10 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @Builder
 public class EventDTO {
-    //@JsonProperty("event_id")
+    @JsonProperty("event_id")
     private Integer eventId;
 
-    //@JsonProperty("owner_id")
+    @JsonProperty("owner_id")
     private Integer ownerId;
 
     private String name;

@@ -3,8 +3,6 @@ package com.tuiasi.pos.eventmanager.services.impl;
 import com.tuiasi.pos.eventmanager.domain.entities.EventEntity;
 import com.tuiasi.pos.eventmanager.repositories.EventRepository;
 import com.tuiasi.pos.eventmanager.services.EventService;
-import org.hibernate.sql.ast.SqlTreeCreationException;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -27,5 +25,20 @@ public class EventServiceImpl implements EventService {
     @Override
     public Optional<EventEntity> findById(Integer eventId) {
         return eventRepository.findById(eventId);
+    }
+
+    @Override
+    public EventEntity createEvent(EventEntity eventEntity) {
+        return eventRepository.save(eventEntity);
+    }
+
+    @Override
+    public boolean existsById(Integer eventId) {
+        return eventRepository.existsById(eventId);
+    }
+
+    @Override
+    public void deleteById(Integer eventId) {
+        eventRepository.deleteById(eventId);
     }
 }

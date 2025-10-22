@@ -15,7 +15,24 @@ public class EventRepository {
         return new ArrayList<>(events.values());
     }
 
-    public Optional<EventEntity> findById(int eventId){
+    public Optional<EventEntity> findById(Integer eventId){
         return Optional.ofNullable(events.get(eventId));
+    }
+
+
+    public EventEntity save(EventEntity eventEntity){
+        if (eventEntity.getEventId() == null) {
+            eventEntity.setEventId(nextId++);
+        }
+        events.put(eventEntity.getEventId(), eventEntity);
+        return eventEntity;
+    }
+
+    public boolean existsById(Integer eventId){
+        return events.containsKey(eventId);
+    }
+
+    public void deleteById(Integer eventId) {
+        events.remove(eventId);
     }
 }
