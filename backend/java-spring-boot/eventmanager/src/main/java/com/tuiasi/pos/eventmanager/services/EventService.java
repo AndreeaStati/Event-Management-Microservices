@@ -17,4 +17,6 @@ public interface EventService {
     boolean existsById(Integer eventId);
 
     void deleteById(Integer eventId);
+
+    boolean existsByName(String name);
 }

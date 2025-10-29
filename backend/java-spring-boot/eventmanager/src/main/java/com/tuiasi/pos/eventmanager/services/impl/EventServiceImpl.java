@@ -7,6 +7,8 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
+import java.util.stream.StreamSupport;
 
 @Service
 public class EventServiceImpl implements EventService {
@@ -19,7 +21,7 @@ public class EventServiceImpl implements EventService {
 
     @Override
     public List<EventEntity> findAll() {
-        return eventRepository.findAll();
+        return StreamSupport.stream(eventRepository.findAll().spliterator(), false).collect(Collectors.toList());
     }
 
     @Override
@@ -40,5 +42,10 @@ public class EventServiceImpl implements EventService {
     @Override
     public void deleteById(Integer eventId) {
         eventRepository.deleteById(eventId);
+    }
+
+    @Override
+    public boolean existsByName(String name) {
+        return eventRepository.existsByName(name);
     }
 }

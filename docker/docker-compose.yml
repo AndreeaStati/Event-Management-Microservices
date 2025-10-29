@@ -1,0 +1,32 @@
+services:
+  mariadb:
+    image: mariadb:11.1
+    container_name: mariadb_container
+    restart: always
+    environment:
+      MARIADB_ROOT_PASSWORD: rootpassword
+      MARIADB_DATABASE: eventmanagerdb
+      MARIADB_USER: appuser
+      MARIADB_PASSWORD: apppassword
+    ports:
+      - "3307:3306"
+    volumes:
+      - db_data:/var/lib/mysql
+
+  springboot-app:
+    build:
+      context: ../backend/java-spring-boot/eventmanager
+      dockerfile: Dockerfile
+    container_name: springboot_app
+    depends_on:
+      - mariadb
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mariadb://mariadb:3306/eventmanagerdb
+      SPRING_DATASOURCE_USERNAME: appuser
+      SPRING_DATASOURCE_PASSWORD: apppassword
+    ports:
+      - "8080:8080"
+
+volumes:
+  db_data:
+
