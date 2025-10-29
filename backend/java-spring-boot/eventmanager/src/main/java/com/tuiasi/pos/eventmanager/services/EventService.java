@@ -1,7 +1,6 @@
 package com.tuiasi.pos.eventmanager.services;
 
 import com.tuiasi.pos.eventmanager.domain.entities.EventEntity;
-import com.tuiasi.pos.eventmanager.repositories.EventRepository;
 
 import java.util.List;
 import java.util.Optional;
@@ -20,3 +19,4 @@ public interface EventService {
 
     boolean existsByName(String name);
 }
+

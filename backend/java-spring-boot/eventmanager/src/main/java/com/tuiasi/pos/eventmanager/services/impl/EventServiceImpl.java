@@ -44,8 +44,8 @@ public class EventServiceImpl implements EventService {
         eventRepository.deleteById(eventId);
     }
 
-    @Override
-    public boolean existsByName(String name) {
-        return eventRepository.existsByName(name);
-    }
+        @Override
+        public boolean existsByName(String name) {
+            return eventRepository.existsByName(name);
+        }
 }

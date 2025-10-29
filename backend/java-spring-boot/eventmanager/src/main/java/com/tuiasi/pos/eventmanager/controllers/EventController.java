@@ -2,7 +2,7 @@ package com.tuiasi.pos.eventmanager.controllers;
 
 import com.tuiasi.pos.eventmanager.domain.dto.EventDTO;
 import com.tuiasi.pos.eventmanager.domain.entities.EventEntity;
-import com.tuiasi.pos.eventmanager.maappers.Mapper;
+import com.tuiasi.pos.eventmanager.mappers.Mapper;
 import com.tuiasi.pos.eventmanager.services.EventService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -16,7 +16,7 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 
 @RestController
-@RequestMapping("/api/event-manager")   // Adaugă prefixul pentru toate endpoint-urile
+@RequestMapping("/api/event-manager/")   // Adaugă prefixul pentru toate endpoint-urile
 public class EventController {
 
     private final EventService eventService;

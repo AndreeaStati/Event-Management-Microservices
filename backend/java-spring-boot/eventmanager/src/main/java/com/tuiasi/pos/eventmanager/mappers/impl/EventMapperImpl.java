@@ -1,8 +1,8 @@
-package com.tuiasi.pos.eventmanager.maappers.impl;
+package com.tuiasi.pos.eventmanager.mappers.impl;
 
 import com.tuiasi.pos.eventmanager.domain.dto.EventDTO;
 import com.tuiasi.pos.eventmanager.domain.entities.EventEntity;
-import com.tuiasi.pos.eventmanager.maappers.Mapper;
+import com.tuiasi.pos.eventmanager.mappers.Mapper;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
