@@ -1,6 +1,6 @@
 package com.tuiasi.pos.eventmanager.controllers;
 
-import com.tuiasi.pos.eventmanager.domain.dto.EventDTO;
+import com.tuiasi.pos.eventmanager.domain.dto.EventDto;
 import com.tuiasi.pos.eventmanager.domain.entities.EventEntity;
 import com.tuiasi.pos.eventmanager.mappers.Mapper;
 import com.tuiasi.pos.eventmanager.services.EventService;
@@ -20,16 +20,16 @@ import java.util.stream.Collectors;
 public class EventController {
 
     private final EventService eventService;
-    private final Mapper<EventEntity, EventDTO> eventMapper;
+    private final Mapper<EventEntity, EventDto> eventMapper;
 
     @Autowired
-    public EventController(EventService eventService, Mapper<EventEntity, EventDTO> eventMapper){
+    public EventController(EventService eventService, Mapper<EventEntity, EventDto> eventMapper){
         this.eventService = eventService;
         this.eventMapper = eventMapper;
     }
 
     @PostMapping(path="/events")
-    public ResponseEntity<Object> createEvent(@RequestBody EventDTO eventDto) {
+    public ResponseEntity<Object> createEvent(@RequestBody EventDto eventDto) {
 
         // Validare payload obligatoriu
         if (eventDto.getName() == null || eventDto.getName().isEmpty()) {
@@ -64,7 +64,7 @@ public class EventController {
 
 
     @GetMapping(path="/events")
-    public List<EventDTO> getAllEvents() {
+    public List<EventDto> getAllEvents() {
         List<EventEntity> eventEntities = eventService.findAll();
         return eventEntities.stream()
                 .map(eventMapper::mapTo)
@@ -72,12 +72,12 @@ public class EventController {
     }
 
     @GetMapping(path="events/{eventId}")
-    public ResponseEntity<EventDTO>  getEvent(@PathVariable("eventId") Integer eventId){
+    public ResponseEntity<EventDto>  getEvent(@PathVariable("eventId") Integer eventId){
         Optional<EventEntity> foundEvent = eventService.findById(eventId);
 
         if (foundEvent.isPresent())
         {
-            EventDTO eventDto = eventMapper.mapTo(foundEvent.get());
+            EventDto eventDto = eventMapper.mapTo(foundEvent.get());
 
             Map<String, Object> response = new HashMap<>();
             response.put("status", "success");
@@ -108,7 +108,7 @@ public class EventController {
         }
 
         // Resursa exista
-        EventDTO eventDto = eventMapper.mapTo(foundEvent.get());
+        EventDto eventDto = eventMapper.mapTo(foundEvent.get());
 
         eventService.deleteById(eventId);
 

@@ -1,0 +1,38 @@
+package com.tuiasi.pos.eventmanager.mappers.impl;
+
+import com.tuiasi.pos.eventmanager.domain.dto.TicketDto;
+import com.tuiasi.pos.eventmanager.domain.entities.TicketEntity;
+import com.tuiasi.pos.eventmanager.mappers.Mapper;
+import org.modelmapper.ModelMapper;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
+
+@Component
+public class TicketMapperImpl implements Mapper<TicketEntity, TicketDto> {
+
+    private ModelMapper modelMapper;
+
+    @Autowired
+    public TicketMapperImpl(ModelMapper modelMapper)
+    {
+        this.modelMapper = modelMapper;
+    }
+
+    @Override
+    public TicketDto mapTo(TicketEntity ticketEntity) {
+        return TicketDto.builder()
+                .ticketCode(ticketEntity.getTicketCode())
+                .packetId(ticketEntity.getPacketId() != null ?
+                        ticketEntity.getPacketId().getPacketId() : null)
+                .eventId(ticketEntity.getEventId() != null ?
+                        ticketEntity.getEventId().getEventId() : null)
+                .build();
+    }
+
+    @Override
+    public TicketEntity mapFrom(TicketDto ticketDto) {
+        return TicketEntity.builder()
+                .ticketCode(ticketDto.getTicketCode())
+                .build();
+    }
+}

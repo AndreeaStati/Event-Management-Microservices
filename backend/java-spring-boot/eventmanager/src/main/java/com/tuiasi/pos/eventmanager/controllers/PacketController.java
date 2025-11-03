@@ -1,8 +1,6 @@
 package com.tuiasi.pos.eventmanager.controllers;
 
-import com.tuiasi.pos.eventmanager.domain.dto.EventDTO;
 import com.tuiasi.pos.eventmanager.domain.dto.PacketDto;
-import com.tuiasi.pos.eventmanager.domain.entities.EventEntity;
 import com.tuiasi.pos.eventmanager.domain.entities.PacketEntity;
 import com.tuiasi.pos.eventmanager.mappers.Mapper;
 import com.tuiasi.pos.eventmanager.services.PacketService;

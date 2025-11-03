@@ -10,18 +10,13 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @NoArgsConstructor
 @Builder
-public class EventDTO {
+public class TicketDto {
+    @JsonProperty("code")
+    private String ticketCode;
+
+    @JsonProperty("packet_id")
+    private Integer packetId;
+
     @JsonProperty("event_id")
     private Integer eventId;
-
-    @JsonProperty("owner_id")
-    private Integer ownerId;
-
-    private String name;
-
-    private String location;
-
-    private String description;
-
-    private Integer seats;
 }
