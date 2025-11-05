@@ -1,15 +1,15 @@
 package com.tuiasi.pos.eventmanager.controllers;
 
+import com.tuiasi.pos.eventmanager.domain.dto.EventDto;
 import com.tuiasi.pos.eventmanager.domain.dto.EventPacketDto;
-import com.tuiasi.pos.eventmanager.domain.entities.EventEntity;
-import com.tuiasi.pos.eventmanager.domain.entities.EventPacketEntity;
-import com.tuiasi.pos.eventmanager.domain.entities.EventPacketId;
-import com.tuiasi.pos.eventmanager.domain.entities.PacketEntity;
+import com.tuiasi.pos.eventmanager.domain.dto.PacketDto;
+import com.tuiasi.pos.eventmanager.domain.entities.*;
 import com.tuiasi.pos.eventmanager.exceptions.ResourceNotFoundException;
 import com.tuiasi.pos.eventmanager.mappers.Mapper;
 import com.tuiasi.pos.eventmanager.services.EventPacketService;
 import com.tuiasi.pos.eventmanager.services.EventService;
 import com.tuiasi.pos.eventmanager.services.PacketService;
+import com.tuiasi.pos.eventmanager.services.TicketService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -24,20 +24,31 @@ import java.util.stream.Collectors;
 public class EventPacketController {
 
     private EventPacketService eventPacketService;
-    private Mapper<EventPacketEntity, EventPacketDto> eventPacketMapper;
     private final EventService eventService;
     private final PacketService packetService;
+    private final TicketService ticketService;
 
+    private Mapper<EventPacketEntity, EventPacketDto> eventPacketMapper;
+    private Mapper<PacketEntity, PacketDto> packetMapper;
+    private Mapper<EventEntity, EventDto> eventMapper;
 
     public EventPacketController(Mapper<EventPacketEntity, EventPacketDto> eventPacketMapper,
+                                 Mapper<PacketEntity, PacketDto> packetMapper,
+                                 Mapper<EventEntity, EventDto> eventMapper,
+
                                  EventPacketService eventPacketService,
                                  EventService eventService,
-                                 PacketService packetService)
+                                 PacketService packetService,
+                                 TicketService ticketService)
     {
         this.eventPacketMapper = eventPacketMapper;
+        this.eventMapper = eventMapper;
+        this.packetMapper = packetMapper;
+
         this.eventPacketService = eventPacketService;
         this.eventService = eventService;
         this.packetService = packetService;
+        this.ticketService = ticketService;
     }
 
     @GetMapping(path = "/event-packets")
@@ -143,6 +154,66 @@ public class EventPacketController {
                 "status", "success",
                 "message", "Event-Packet association deleted successfully",
                 "deletedData", eventPacketMapper.mapTo(found.get())
+        ));
+    }
+
+    /* ----------------------------------------------------------------------------------------------------------------------------------------------*/
+
+    @GetMapping(path="/event-packets/{packetId}/events")
+    public ResponseEntity<Object> getPacketEvents(@PathVariable Integer packetId) {
+        Optional<PacketEntity> packet = packetService.findById(packetId);
+        if (packet.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of(
+                            "status", "error",
+                            "message", "Packet not found with ID " + packetId
+                    ));
+        }
+
+        List<EventPacketEntity> eventPackets = eventPacketService.findByPacketId(packetId);
+        List<EventPacketDto> eventPacketDtos = eventPackets.stream()
+                .map(eventPacketMapper::mapTo)
+                .collect(Collectors.toList());
+
+        return ResponseEntity.ok(Map.of(
+                "status", "success",
+                "data", eventPacketDtos
+        ));
+    }
+
+    // pot fi gestionate biletele in functie de pachetele de evenimente pt care au fost create
+    @GetMapping(path = "/event-packets/{packetId}/tickets/{code}")
+    public ResponseEntity<Object> getTicketForPacket(
+            @PathVariable Integer packetId,
+            @PathVariable String code) {
+
+        // pachetul exista
+        Optional<PacketEntity> packet = packetService.findById(packetId);
+        if (packet.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of(
+                            "status", "error",
+                            "message", "Packet not found with ID " + packetId
+                    ));
+        }
+
+        //  biletul asociat pachetului
+        Optional<TicketEntity> ticket = ticketService.getTicketForPacket(packetId, code);
+
+        // biletul nu exista
+        if (ticket.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(Map.of(
+                            "status", "error",
+                            "message", "No ticket found for packet ID " + packetId + " and code '" + code + "'"
+                    ));
+        }
+
+        // raspunsul de succes
+        return ResponseEntity.ok(Map.of(
+                "status", "success",
+                "message", "Ticket found for the specified packet and code",
+                "data", ticket.get()
         ));
     }
 }

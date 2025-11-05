@@ -30,16 +30,6 @@ public class EventPacketServiceImpl  implements EventPacketService {
                 .collect(Collectors.toList());
     }
 
-    /*@Override
-    public List<EventPacketEntity> findAllByEventId(Integer eventId) {
-        return eventPacketRepository.findByEventId(eventId);
-    }
-
-    @Override
-    public List<EventPacketEntity> findAllByPacketId(Integer packetId) {
-        return eventPacketRepository.findByPacketId(packetId);
-    }*/
-
     @Override
     public Optional<EventPacketEntity> findById(EventPacketId id) {
         return eventPacketRepository.findById(id);
@@ -71,4 +61,15 @@ public class EventPacketServiceImpl  implements EventPacketService {
         EventPacketId id = new EventPacketId(packetId, eventId);
         eventPacketRepository.deleteById(id);
     }
+
+    @Override
+    public List<EventPacketEntity> findByEventId(Integer eventId) {
+        return eventPacketRepository.findByEventId(eventId);
+    }
+
+    @Override
+    public List<EventPacketEntity> findByPacketId(Integer packetId) {
+        return eventPacketRepository.findByPacketId(packetId);
+    }
+
 }

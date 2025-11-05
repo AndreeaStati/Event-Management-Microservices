@@ -67,44 +67,48 @@ public class TicketController
                 .body(Map.of("status", "error", "message", "Ticket not found with code " + code));
     }
 
-    @PostMapping("/tickets")
+    @PostMapping(path = "/tickets")
     public ResponseEntity<Object> createTicket(@RequestBody TicketDto ticketDto) {
+        Map<String, Object> response = new HashMap<>();
 
-        // Validare existența event_id si packet_id
         if (ticketDto.getEventId() == null || ticketDto.getPacketId() == null) {
-            Map<String, Object> errorResponse = new HashMap<>();
-            errorResponse.put("status", "error");
-            errorResponse.put("message", "Both event_id and packet_id are required");
-            return new ResponseEntity<>(errorResponse, HttpStatus.UNPROCESSABLE_ENTITY);
+            response.put("status", "error");
+            response.put("message", "Both event_id and packet_id are required");
+            return new ResponseEntity<>(response, HttpStatus.UNPROCESSABLE_ENTITY);
         }
 
-        // Obtinerea entitatilor sau aruncare eroare 404 dacă nu exista
-        EventEntity event = eventService.findById(ticketDto.getEventId())
-                .orElseThrow(() -> new ResourceNotFoundException("Event not found with ID " + ticketDto.getEventId()));
+        boolean eventExists = eventService.findById(ticketDto.getEventId()).isPresent();
+        boolean packetExists = packetService.findById(ticketDto.getPacketId()).isPresent();
 
-        PacketEntity packet = packetService.findById(ticketDto.getPacketId())
-                .orElseThrow(() -> new ResourceNotFoundException("Packet not found with ID " + ticketDto.getPacketId()));
+        if (!eventExists) {
+            response.put("status", "error");
+            response.put("message", "Event with ID " + ticketDto.getEventId() + " does not exist");
+            return new ResponseEntity<>(response, HttpStatus.NOT_FOUND);
+        }
 
-        // Mapare DTO -> Entity manual
-        TicketEntity ticket = TicketEntity.builder()
-                .eventId(event)
-                .packetId(packet)
-                .build();
+        if (!packetExists) {
+            response.put("status", "error");
+            response.put("message", "Packet with ID " + ticketDto.getPacketId() + " does not exist");
+            return new ResponseEntity<>(response, HttpStatus.NOT_FOUND);
+        }
 
-        // Salvare in DB (codul se genereaza automat in @PrePersist)
-        TicketEntity savedTicket = ticketService.createTicket(ticket);
+        try {
+            TicketEntity ticketEntity = ticketMapper.mapFrom(ticketDto);
+            TicketEntity savedTicket = ticketService.createTicket(ticketEntity);
 
-        // Mapare Entity -> DTO
-        TicketDto savedDto = ticketMapper.mapTo(savedTicket);
+            response.put("status", "success");
+            response.put("message", "Ticket created successfully");
+            response.put("ticket", ticketMapper.mapTo(savedTicket));
 
-        // raspuns
-        Map<String, Object> response = new HashMap<>();
-        response.put("status", "success");
-        response.put("message", "Ticket created successfully");
-        response.put("ticket", savedDto);
+            return new ResponseEntity<>(response, HttpStatus.CREATED);
 
-        return new ResponseEntity<>(response, HttpStatus.CREATED);
+        } catch (Exception e) {
+            response.put("status", "error");
+            response.put("message", "Unexpected error while creating ticket: " + e.getMessage());
+            return new ResponseEntity<>(response, HttpStatus.INTERNAL_SERVER_ERROR);
+        }
     }
+
 
 
     @DeleteMapping("/tickets/{code}")
@@ -124,4 +128,6 @@ public class TicketController
                 "deletedTicket", ticketMapper.mapTo(foundTicket.get())
         ));
     }
+
+
 }

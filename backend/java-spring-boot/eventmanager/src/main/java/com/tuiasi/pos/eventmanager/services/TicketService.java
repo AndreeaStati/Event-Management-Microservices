@@ -12,4 +12,10 @@ public interface TicketService {
     TicketEntity createTicket(TicketEntity ticketEntity);
     boolean existsById(String code);
     void deleteById(String code);
+
+    List<TicketEntity> findByEventId(Integer eventId);
+
+    List<TicketEntity> findByPacketId(Integer packetId);
+
+    public Optional<TicketEntity> getTicketForPacket(Integer packetId, String code);
 }

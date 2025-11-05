@@ -20,4 +20,8 @@ public interface EventPacketService {
     void deleteById(EventPacketId id);
 
     void deleteByPacketIdAndEventId(Integer packetId, Integer eventId);
+
+    List<EventPacketEntity> findByEventId(Integer eventId);
+
+    List<EventPacketEntity> findByPacketId(Integer packetId);
 }

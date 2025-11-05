@@ -1,7 +1,5 @@
 package com.tuiasi.pos.eventmanager.services.impl;
 
-import com.github.benmanes.caffeine.cache.Ticker;
-import com.tuiasi.pos.eventmanager.domain.entities.PacketEntity;
 import com.tuiasi.pos.eventmanager.domain.entities.TicketEntity;
 import com.tuiasi.pos.eventmanager.repositories.TicketRepository;
 import com.tuiasi.pos.eventmanager.services.TicketService;
@@ -45,5 +43,20 @@ public class TicketServiceImpl implements TicketService {
     @Override
     public void deleteById(String code) {
         ticketRepository.deleteById(code);
+    }
+
+    @Override
+    public List<TicketEntity> findByEventId(Integer eventId) {
+        return ticketRepository.findByEventId_EventId(eventId);
+    }
+
+    @Override
+    public List<TicketEntity> findByPacketId(Integer packetId) {
+        return ticketRepository.findByPacketId_PacketId(packetId);
+    }
+
+    @Override
+    public Optional<TicketEntity> getTicketForPacket(Integer packetId, String code) {
+        return ticketRepository.findByPacketId_PacketIdAndTicketCode(packetId, code);
     }
 }

@@ -1,6 +1,8 @@
 package com.tuiasi.pos.eventmanager.mappers.impl;
 
 import com.tuiasi.pos.eventmanager.domain.dto.TicketDto;
+import com.tuiasi.pos.eventmanager.domain.entities.EventEntity;
+import com.tuiasi.pos.eventmanager.domain.entities.PacketEntity;
 import com.tuiasi.pos.eventmanager.domain.entities.TicketEntity;
 import com.tuiasi.pos.eventmanager.mappers.Mapper;
 import org.modelmapper.ModelMapper;
@@ -31,8 +33,21 @@ public class TicketMapperImpl implements Mapper<TicketEntity, TicketDto> {
 
     @Override
     public TicketEntity mapFrom(TicketDto ticketDto) {
-        return TicketEntity.builder()
-                .ticketCode(ticketDto.getTicketCode())
-                .build();
+        TicketEntity.TicketEntityBuilder builder = TicketEntity.builder()
+                .ticketCode(ticketDto.getTicketCode());
+
+        if (ticketDto.getPacketId() != null) {
+            PacketEntity packet = new PacketEntity();
+            packet.setPacketId(ticketDto.getPacketId());
+            builder.packetId(packet);
+        }
+
+        if (ticketDto.getEventId() != null) {
+            EventEntity event = new EventEntity();
+            event.setEventId(ticketDto.getEventId());
+            builder.eventId(event);
+        }
+
+        return builder.build();
     }
 }

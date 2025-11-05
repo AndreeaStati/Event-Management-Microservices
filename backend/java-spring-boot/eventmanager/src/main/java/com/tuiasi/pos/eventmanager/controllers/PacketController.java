@@ -31,7 +31,6 @@ public class PacketController {
     @PostMapping(path="/packets")
     public ResponseEntity<Object> createPacket(@RequestBody PacketDto packetDto) {
 
-        // Validare payload obligatoriu
         if (packetDto.getName() == null || packetDto.getName().isEmpty()) {
             Map<String, Object> errorResponse = new HashMap<>();
             errorResponse.put("status", "error");
@@ -39,7 +38,6 @@ public class PacketController {
             return new ResponseEntity<>(errorResponse, HttpStatus.UNPROCESSABLE_ENTITY); // 422
         }
 
-        //  Vrificare unicitate nume eveniment
         if (packetService.existsByName(packetDto.getName())) {
             Map<String, Object> conflictResponse = new HashMap<>();
             conflictResponse.put("status", "error");
@@ -47,19 +45,38 @@ public class PacketController {
             return new ResponseEntity<>(conflictResponse, HttpStatus.CONFLICT); // 409
         }
 
-        //  Mapare DTO -> Entity
-        PacketEntity packetEntity = packetMapper.mapFrom(packetDto);
+        try {
+            PacketEntity packetEntity = packetMapper.mapFrom(packetDto);
 
-        //  Salvare in baza de date
-        PacketEntity savedPacket = packetService.createPacket(packetEntity);
+            PacketEntity savedPacket = packetService.createPacket(packetEntity);
 
-        //  Pregatire raspuns detaliat
-        Map<String, Object> response = new HashMap<>();
-        response.put("status", "success");
-        response.put("message", "Packet created successfully");
-        response.put("event", packetMapper.mapTo(savedPacket));
+            Map<String, Object> response = new HashMap<>();
+            response.put("status", "success");
+            response.put("message", "Packet created successfully");
+            response.put("packet", packetMapper.mapTo(savedPacket));
 
-        return new ResponseEntity<>(response, HttpStatus.CREATED); // 201
+            return new ResponseEntity<>(response, HttpStatus.CREATED);
+
+        } catch (org.springframework.dao.DataIntegrityViolationException e) {
+            Map<String, Object> errorResponse = new HashMap<>();
+            errorResponse.put("status", "error");
+
+            if (e.getCause() != null && e.getCause().getMessage() != null &&
+                    e.getCause().getMessage().toLowerCase().contains("foreign key")) {
+                errorResponse.put("message",
+                        "Cannot create packet because one or more referenced entities (like event or owner) do not exist. Please verify the IDs in your request.");
+            } else {
+                errorResponse.put("message", "Invalid data. Please check your request payload.");
+            }
+
+            return new ResponseEntity<>(errorResponse, HttpStatus.BAD_REQUEST);
+
+        } catch (Exception e) {
+            Map<String, Object> errorResponse = new HashMap<>();
+            errorResponse.put("status", "error");
+            errorResponse.put("message", "Unexpected error while creating packet: " + e.getMessage());
+            return new ResponseEntity<>(errorResponse, HttpStatus.INTERNAL_SERVER_ERROR);
+        }
     }
 
     @GetMapping(path = "/packets")
@@ -94,31 +111,47 @@ public class PacketController {
         }
     }
 
-        @DeleteMapping(path="/packets/{packetId}")
-        public ResponseEntity<Object> deletePacket(@PathVariable Integer packetId) {
-            Optional<PacketEntity> foundPacket = packetService.findById(packetId);
+    @DeleteMapping(path = "/packets/{packetId}")
+    public ResponseEntity<Object> deletePacket(@PathVariable Integer packetId) {
+        Optional<PacketEntity> foundPacket = packetService.findById(packetId);
 
-            if (foundPacket.isEmpty()) {
-                // Resursa nu exista
-                Map<String, Object> notFoundResponse = new HashMap<>();
-                notFoundResponse.put("status", "error");
-                notFoundResponse.put("message", "Packet not found with ID " + packetId);
-                return new ResponseEntity<>(notFoundResponse, HttpStatus.NOT_FOUND);
-            }
+        if (foundPacket.isEmpty()) {
+            Map<String, Object> notFoundResponse = new HashMap<>();
+            notFoundResponse.put("status", "error");
+            notFoundResponse.put("message", "Packet not found with ID " + packetId + ". Please check the ID and try again.");
+            return new ResponseEntity<>(notFoundResponse, HttpStatus.NOT_FOUND);
+        }
 
-            // Resursa exista
-            PacketDto packetDto = packetMapper.mapTo(foundPacket.get());
-
+        try {
             packetService.deleteById(packetId);
 
-            // Raspuns detaliat
-            Map<String, Object> response = new HashMap<>();
-            response.put("status", "success");
-            response.put("message", "Packet deleted successfully");
-            response.put("deletedPacket", packetDto);
+            PacketDto deletedPacketDto = packetMapper.mapTo(foundPacket.get());
 
-            return new ResponseEntity<>(response, HttpStatus.OK); // sau 204 No Content fara corp de mesaj
+            Map<String, Object> successResponse = new HashMap<>();
+            successResponse.put("status", "success");
+            successResponse.put("message", "Packet deleted successfully");
+            successResponse.put("deletedPacket", deletedPacketDto);
+
+            return new ResponseEntity<>(successResponse, HttpStatus.OK);
+
+        } catch (org.springframework.dao.DataIntegrityViolationException e) {
+            Map<String, Object> conflictResponse = new HashMap<>();
+            conflictResponse.put("status", "error");
+            conflictResponse.put("message",
+                    "Cannot delete packet with ID " + packetId +
+                            " because there are related events or tickets depending on it. " +
+                            "Please delete those first.");
+            return new ResponseEntity<>(conflictResponse, HttpStatus.CONFLICT);
+
+        } catch (Exception e) {
+            // 🔹 4. Orice altă eroare neprevăzută
+            Map<String, Object> errorResponse = new HashMap<>();
+            errorResponse.put("status", "error");
+            errorResponse.put("message", "Unexpected error while deleting packet: " + e.getMessage());
+            return new ResponseEntity<>(errorResponse, HttpStatus.INTERNAL_SERVER_ERROR);
         }
+    }
+
 
 
 }

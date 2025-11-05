@@ -18,8 +18,8 @@ CREATE TABLE packets (
 
 CREATE TABLE tickets (
 	code VARCHAR(8) PRIMARY KEY,
-	packet_id INT NOT NULL,
-	event_id INT NOT NULL,
+	packet_id INT,
+	event_id INT,
 	CONSTRAINT FK_packetID_packets FOREIGN KEY (packet_id) REFERENCES packets(packet_id),
 	CONSTRAINT KF_eventID_events FOREIGN KEY (event_id) REFERENCES events(event_id)
 );
@@ -29,8 +29,8 @@ CREATE TABLE event_packets (
 	event_id INT NOT NULL,
 	PRIMARY KEY (packet_id, event_id),
 	seats INT DEFAULT NULL,
-	CONSTRAINT FK_packetID_packets FOREIGN KEY (packet_id) REFERENCES packets(packet_id),
-	CONSTRAINT FK_eventID_events FOREIGN KEY (event_id) REFERENCES events(event_id),
+	CONSTRAINT FK_packetID_eventpackets FOREIGN KEY (packet_id) REFERENCES packets(packet_id),
+	CONSTRAINT FK_eventID_eventpackets FOREIGN KEY (event_id) REFERENCES events(event_id),
 	CHECK (seats >= 0)
 );
 
