@@ -1,4 +1,3 @@
--- evenimente
 INSERT INTO events (name, location, description, seats)
 VALUES
 ('Tech Conference 2025', 'Iasi, Palas Congress Hall', 'Conferinta dedicata noilor tendinte in tehnologie si AI.', 300),
@@ -7,26 +6,35 @@ VALUES
 ('Art Expo 2025', 'Timisoara, Galeria Centrala', 'Expozitie de arta contemporana si digitala.', 150),
 ('Robotics Challenge', 'Iasi, Facultatea de Automatica si Calculatoare', 'Competitie nationala de robotica pentru studenti.', 100);
 
--- pachete
-INSERT INTO packets (name, location, description)
+INSERT INTO packets (name, location, description, seats)
 VALUES
-('Standard Pass', 'Online', 'Acces general la eveniment.'),
-('VIP Pass', 'Online', 'Include locuri rezervate si acces la zona VIP.'),
-('Student Pass', 'Online', 'Reducere pentru studeti, cu acces complet.'),
-('Team Pack', 'Online', 'Pachet pentru echipe de pana la 5 persoane.'),
-('Exhibitor Pack', 'On-site', 'Pachet dedicat expozantilor si partenerilor.');
+('Standard Pass', 'Online', 'Acces general la eveniment.', 50),
+('VIP Pass', 'Online', 'Include locuri rezervate si acces la zona VIP.', 35),
+('Student Pass', 'Online', 'Reducere pentru studeti, cu acces complet.', 200),
+('Team Pack', 'Online', 'Pachet pentru echipe de pana la 5 persoane.', 150),
+('Exhibitor Pack', 'On-site', 'Pachet dedicat expozantilor si partenerilor.', 100);
 
--- leg pachetele de evenimente (cu locuri disponibile pentru fiecare)
-INSERT INTO event_packets (packet_id, event_id, seats)
+INSERT INTO event_packets (packet_id, event_id)
 VALUES
-(1, 1, 200),  -- Standard Pass pentru Tech Conference
-(2, 1, 50),   -- VIP Pass pentru Tech Conference
-(3, 1, 50),   -- Student Pass pentru Tech Conference
-(1, 2, 3000), -- Standard Pass pentru Summer Music Fest
-(2, 2, 500),  -- VIP Pass pentru Summer Music Fest
-(3, 5, 40),   -- Student Pass pentru Robotics Challenge
-(4, 5, 20),   -- Team Pack pentru Robotics Challenge
-(5, 4, 10);   -- Exhibitor Pack pentru Art Expo
+(1, 1),  -- Standard Pass pentru Tech Conference
+(1, 2),
+(1, 3),
+(1, 4),
+(2, 1),   -- VIP Pass pentru Tech Conference
+(2, 2),
+(2, 3),
+(2, 4),
+(3, 1),   -- Student Pass pentru Tech Conference
+(3, 2),
+(3, 3),
+(3, 4),
+(4, 1),
+(4, 2),
+(4, 3),
+(4, 4)
+
+
+
 
 
 
