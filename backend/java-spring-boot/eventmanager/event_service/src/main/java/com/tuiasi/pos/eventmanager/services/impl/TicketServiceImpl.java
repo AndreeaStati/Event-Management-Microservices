@@ -1,6 +1,8 @@
 package com.tuiasi.pos.eventmanager.services.impl;
 
+import com.tuiasi.pos.eventmanager.domain.dtos.TicketDto;
 import com.tuiasi.pos.eventmanager.domain.entities.TicketEntity;
+import com.tuiasi.pos.eventmanager.mappers.Mapper;
 import com.tuiasi.pos.eventmanager.repositories.TicketRepository;
 import com.tuiasi.pos.eventmanager.services.TicketService;
 import org.springframework.stereotype.Service;
@@ -13,26 +15,34 @@ import java.util.stream.StreamSupport;
 @Service
 public class TicketServiceImpl implements TicketService {
 
-    TicketRepository ticketRepository;
+    private final TicketRepository ticketRepository;
+    private final Mapper<TicketEntity, TicketDto> ticketMapper;
 
-    public TicketServiceImpl(TicketRepository ticketRepository)
+
+    public TicketServiceImpl(TicketRepository ticketRepository, Mapper<TicketEntity, TicketDto> ticketMapper)
     {
         this.ticketRepository = ticketRepository;
+        this.ticketMapper = ticketMapper;
     }
 
     @Override
-    public List<TicketEntity> findAll() {
-        return StreamSupport.stream(ticketRepository.findAll().spliterator(), false).collect(Collectors.toList());
+    public List<TicketDto> findAll() {
+        return StreamSupport.stream(ticketRepository.findAll().spliterator(), false)
+                .map(ticketMapper::mapTo)
+                .collect(Collectors.toList());
     }
 
     @Override
-    public Optional<TicketEntity> findById(String code) {
-        return ticketRepository.findById(code);
+    public Optional<TicketDto> findById(String code) {
+        return ticketRepository.findById(code)
+                .map(ticketMapper::mapTo);
     }
 
     @Override
-    public TicketEntity createTicket(TicketEntity ticketEntity) {
-        return ticketRepository.save(ticketEntity);
+    public TicketDto createTicket(TicketDto ticketDto) {
+        TicketEntity entity = ticketMapper.mapFrom(ticketDto);
+        TicketEntity savedEntity = ticketRepository.save(entity);
+        return ticketMapper.mapTo(savedEntity);
     }
 
     @Override
@@ -46,22 +56,33 @@ public class TicketServiceImpl implements TicketService {
     }
 
     @Override
-    public List<TicketEntity> findByEventId(Integer eventId) {
-        return ticketRepository.findByEventId_EventId(eventId);
+    public List<TicketDto> findByEventId(Integer eventId) {
+        List<TicketEntity> entities = ticketRepository.findByEventId_EventId(eventId);
+        return entities.stream()
+                .map(ticketMapper::mapTo)
+                .collect(Collectors.toList());
     }
 
     @Override
-    public List<TicketEntity> findByPacketId(Integer packetId) {
-        return ticketRepository.findByPacketId_PacketId(packetId);
+    public List<TicketDto> findByPacketId(Integer packetId) {
+        List<TicketEntity> entities = ticketRepository.findByPacketId_PacketId(packetId);
+        return entities.stream()
+                .map(ticketMapper::mapTo)
+                .collect(Collectors.toList());
     }
 
     @Override
-    public Optional<TicketEntity> getTicketForPacket(Integer packetId, String code) {
-        return ticketRepository.findByPacketId_PacketIdAndTicketCode(packetId, code);
+    public Optional<TicketDto> getTicketForPacket(Integer packetId, String code) {
+        return ticketRepository
+                .findByPacketId_PacketIdAndTicketCode(packetId, code)
+                .map(ticketMapper::mapTo);
     }
 
     @Override
-    public Optional<TicketEntity> getTicketForEvent(Integer eventId, String code) {
-        return ticketRepository.findByEventId_EventIdAndTicketCode(eventId, code);
+    public Optional<TicketDto> getTicketForEvent(Integer eventId, String code) {
+        return ticketRepository.
+                findByEventId_EventIdAndTicketCode(eventId, code)
+                .map(ticketMapper::mapTo);
     }
+
 }

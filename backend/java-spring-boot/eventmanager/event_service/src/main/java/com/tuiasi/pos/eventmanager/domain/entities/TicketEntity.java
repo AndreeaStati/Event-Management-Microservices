@@ -6,8 +6,6 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.util.UUID;
-
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
@@ -27,18 +25,5 @@ public class TicketEntity {
     @JoinColumn (name="event_id")
     private EventEntity eventId;
 
-
-    // Metoda apelata automat de JPA inainte de inserare
-    @PrePersist
-    public void prePersist() {
-        if (this.ticketCode == null || this.ticketCode.isEmpty()) {
-            this.ticketCode = generateCode();
-        }
-    }
-
-    private String generateCode() {
-        // Genereaza un cod scurt de tipul "B-ABC123"
-        return "B-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();
-    }
 
 }

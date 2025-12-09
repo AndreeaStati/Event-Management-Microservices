@@ -10,8 +10,6 @@ import java.util.Map;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
-@Builder
-
 public class ClientDto {
 
     private String id;

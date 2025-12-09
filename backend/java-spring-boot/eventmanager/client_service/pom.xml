@@ -14,7 +14,6 @@
     <artifactId>client_service</artifactId>
     <version>0.0.1-SNAPSHOT</version>
     <name>client_service</name>
-    <description>Backend pentru proiect POS (MariaDB + Spring Boot + MongoDB + gRPC)</description>
 
     <properties>
         <java.version>21</java.version>
@@ -33,7 +32,6 @@
             <artifactId>modelmapper</artifactId>
             <version>3.2.4</version>
         </dependency>
-
 
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -69,6 +67,11 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-hateoas</artifactId>
         </dependency>
     </dependencies>
 

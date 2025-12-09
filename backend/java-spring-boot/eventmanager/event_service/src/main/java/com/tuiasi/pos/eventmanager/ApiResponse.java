@@ -1,7 +1,6 @@
 package com.tuiasi.pos.eventmanager;
 
-import lombok.AllArgsConstructor;
-import lombok.Getter;
+import lombok.*;
 
 @Getter
 @AllArgsConstructor

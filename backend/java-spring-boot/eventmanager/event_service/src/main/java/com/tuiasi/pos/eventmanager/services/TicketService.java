@@ -1,22 +1,28 @@
 package com.tuiasi.pos.eventmanager.services;
 
-import com.tuiasi.pos.eventmanager.domain.entities.TicketEntity;
+import com.tuiasi.pos.eventmanager.domain.dtos.TicketDto;
 
 import java.util.List;
 import java.util.Optional;
 
 public interface TicketService {
-    List<TicketEntity> findAll();
-    Optional<TicketEntity> findById(String code);
-    TicketEntity createTicket(TicketEntity ticketEntity);
+
+    List<TicketDto> findAll();
+
+    Optional<TicketDto> findById(String code);
+
+    TicketDto createTicket(TicketDto ticketDto);
+
     boolean existsById(String code);
+
     void deleteById(String code);
 
-    List<TicketEntity> findByEventId(Integer eventId);
+    List<TicketDto> findByEventId(Integer eventId);
 
-    List<TicketEntity> findByPacketId(Integer packetId);
+    List<TicketDto> findByPacketId(Integer packetId);
 
-    Optional<TicketEntity> getTicketForPacket(Integer packetId, String code);
-    Optional<TicketEntity> getTicketForEvent(Integer eventId, String code);
+    Optional<TicketDto> getTicketForPacket(Integer packetId, String code);
+
+    Optional<TicketDto> getTicketForEvent(Integer eventId, String code);
 
 }

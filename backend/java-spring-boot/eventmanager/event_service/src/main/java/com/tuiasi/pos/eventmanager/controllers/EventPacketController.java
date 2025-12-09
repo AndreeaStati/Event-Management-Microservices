@@ -69,20 +69,20 @@ public class EventPacketController {
     @GetMapping(path = "/event-packets")
     public ResponseEntity<ApiResponse<CollectionModel<EntityModel<EventPacketDto>>>> getAllEventPackets() {
 
-        List<EventPacketEntity> eventPackets = eventPacketService.findAll();
+        List<EventPacketDto> eventPackets = eventPacketService.findAll();
 
         if (eventPackets.isEmpty()) {
-            new ApiResponse<>("No event-packets found.", null);        }
-
-        List<EventPacketDto> dtos = eventPackets.stream()
-                .map(eventPacketMapper::mapTo)
-                .collect(Collectors.toList());
+            return ResponseEntity.ok(
+                    new ApiResponse<>("No event-packets found.", null)
+            );
+        }
 
         CollectionModel<EntityModel<EventPacketDto>> collectionModel =
-                eventPacketAssembler.toCollectionModel(dtos);
+                eventPacketAssembler.toCollectionModel(eventPackets);
 
         ApiResponse<CollectionModel<EntityModel<EventPacketDto>>> response =
                 new ApiResponse<>("Event-packets retrieved successfully", collectionModel);
+
         return ResponseEntity.ok(response);
     }
 
@@ -91,7 +91,7 @@ public class EventPacketController {
             @PathVariable Integer packetId,
             @PathVariable Integer eventId) {
 
-        Optional<EventPacketEntity> found = eventPacketService.findByPacketIdAndEventId(packetId, eventId);
+        Optional<EventPacketDto> found = eventPacketService.findByPacketIdAndEventId(packetId, eventId);
 
         if (found.isEmpty()) {
             ApiResponse<EntityModel<EventPacketDto>> notFoundResponse =
@@ -100,9 +100,7 @@ public class EventPacketController {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(notFoundResponse);
         }
 
-        EventPacketDto dto = eventPacketMapper.mapTo(found.get());
-
-        EntityModel<EventPacketDto> entityModel = eventPacketAssembler.toModel(dto);
+        EntityModel<EventPacketDto> entityModel = eventPacketAssembler.toModel(found.get());
 
         ApiResponse<EntityModel<EventPacketDto>> response =
                 new ApiResponse<>("Event-Packet association found successfully", entityModel);
@@ -114,15 +112,15 @@ public class EventPacketController {
     public ResponseEntity<ApiResponse<EntityModel<EventPacketDto>>> createEventPacket(
             @RequestBody EventPacketDto eventPacketDto) {
 
-        // Validare
+        // validare input
         if (eventPacketDto.getPacketId() == null || eventPacketDto.getEventId() == null) {
             ApiResponse<EntityModel<EventPacketDto>> errorResponse =
                     new ApiResponse<>("Both packet_id and event_id are required", null);
             return ResponseEntity.unprocessableEntity().body(errorResponse); // 422
         }
 
-        // Verificare existenta packet
-        Optional<PacketEntity> packetOpt = packetService.findById(eventPacketDto.getPacketId());
+        // verificare existenta packet
+        Optional<PacketDto> packetOpt = packetService.findById(eventPacketDto.getPacketId());
         if (packetOpt.isEmpty()) {
             ApiResponse<EntityModel<EventPacketDto>> errorResponse =
                     new ApiResponse<>("Packet with ID " + eventPacketDto.getPacketId() + " does not exist", null);
@@ -130,7 +128,7 @@ public class EventPacketController {
         }
 
         // Verificare existenta event
-        Optional<EventEntity> eventOpt = eventService.findById(eventPacketDto.getEventId());
+        Optional<EventDto> eventOpt = eventService.findById(eventPacketDto.getEventId());
         if (eventOpt.isEmpty()) {
             ApiResponse<EntityModel<EventPacketDto>> errorResponse =
                     new ApiResponse<>("Event with ID " + eventPacketDto.getEventId() + " does not exist", null);
@@ -146,17 +144,8 @@ public class EventPacketController {
         }
 
         try {
-            // Creare entitate
-            EventPacketEntity eventPacket = EventPacketEntity.builder()
-                    .packetId(eventPacketDto.getPacketId())
-                    .eventId(eventPacketDto.getEventId())
-                    .packet(packetOpt.get())
-                    .event(eventOpt.get())
-                    .build();
-
-            // Salvare
-            EventPacketEntity saved = eventPacketService.createEventPacket(eventPacket);
-            EventPacketDto savedDto = eventPacketMapper.mapTo(saved);
+            // Salvare dto
+            EventPacketDto savedDto = eventPacketService.createEventPacket(eventPacketDto);
 
             // HATEOAS
             EntityModel<EventPacketDto> entityModel = eventPacketAssembler.toModel(savedDto);
@@ -183,7 +172,7 @@ public class EventPacketController {
             @PathVariable Integer packetId,
             @PathVariable Integer eventId) {
 
-        Optional<EventPacketEntity> found = eventPacketService.findByPacketIdAndEventId(packetId, eventId);
+        Optional<EventPacketDto> found = eventPacketService.findByPacketIdAndEventId(packetId, eventId);
 
         if (found.isEmpty()) {
             ApiResponse<EntityModel<EventPacketDto>> notFoundResponse =
@@ -195,13 +184,12 @@ public class EventPacketController {
         try {
             eventPacketService.deleteByPacketIdAndEventId(packetId, eventId);
 
-            EventPacketDto deletedDto = eventPacketMapper.mapTo(found.get());
-            EntityModel<EventPacketDto> entityModel = eventPacketAssembler.toModel(deletedDto);
+            EntityModel<EventPacketDto> entityModel = eventPacketAssembler.toModel(found.get());
 
-            ApiResponse<EntityModel<EventPacketDto>> response =
+            ApiResponse<EntityModel<EventPacketDto>> successsResponse =
                     new ApiResponse<>("Event-Packet association deleted successfully", entityModel);
 
-            return ResponseEntity.ok(response); // 200
+            return ResponseEntity.ok(successsResponse); // 200
 
         } catch (Exception e) {
             ApiResponse<EntityModel<EventPacketDto>> errorResponse =
@@ -216,21 +204,18 @@ public class EventPacketController {
     public ResponseEntity<ApiResponse<CollectionModel<EntityModel<EventPacketDto>>>> getPacketEvents(
             @PathVariable Integer packetId) {
 
-        Optional<PacketEntity> packet = packetService.findById(packetId);
+        Optional<PacketDto> packet = packetService.findById(packetId);
+
         if (packet.isEmpty()) {
             ApiResponse<CollectionModel<EntityModel<EventPacketDto>>> notFoundResponse =
                     new ApiResponse<>("Packet not found with ID " + packetId, null);
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(notFoundResponse); // 404
         }
 
-        List<EventPacketEntity> eventPackets = eventPacketService.findByPacketId(packetId);
-
-        List<EventPacketDto> dtos = eventPackets.stream()
-                .map(eventPacketMapper::mapTo)
-                .collect(Collectors.toList());
+        List<EventPacketDto> eventPackets = eventPacketService.findByPacketId(packetId);
 
         CollectionModel<EntityModel<EventPacketDto>> collectionModel =
-                eventPacketAssembler.toCollectionModel(dtos);
+                eventPacketAssembler.toCollectionModel(eventPackets);
 
         ApiResponse<CollectionModel<EntityModel<EventPacketDto>>> response =
                 new ApiResponse<>("Events for packet retrieved successfully", collectionModel);
@@ -245,7 +230,7 @@ public class EventPacketController {
             @PathVariable Integer packetId,
             @PathVariable String code) {
 
-        Optional<PacketEntity> packet = packetService.findById(packetId);
+        Optional<PacketDto> packet = packetService.findById(packetId);
         if (packet.isEmpty()) {
             ApiResponse<EntityModel<TicketDto>> notFoundResponse =
                     new ApiResponse<>("Packet not found with ID " + packetId, null);
@@ -253,24 +238,20 @@ public class EventPacketController {
         }
 
         // biletul asociat pachetului
-        Optional<TicketEntity> ticketOpt = ticketService.getTicketForPacket(packetId, code);
+        Optional<TicketDto> ticket = ticketService.getTicketForPacket(packetId, code);
 
-        if (ticketOpt.isEmpty()) {
+        if (ticket.isEmpty()) {
             ApiResponse<EntityModel<TicketDto>> ticketNotFound =
                     new ApiResponse<>("No ticket found for packet ID " + packetId + " and code '" + code + "'", null);
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(ticketNotFound); // 404
         }
 
-        // tranform in DTO
-        TicketDto ticketDto = ticketMapper.mapTo(ticketOpt.get());
-
         // HATEOAS
-        EntityModel<TicketDto> model = ticketAssembler.toModel(ticketDto);
+        EntityModel<TicketDto> model = ticketAssembler.toModel(ticket.get());
 
         ApiResponse<EntityModel<TicketDto>> response =
                 new ApiResponse<>("Ticket found for the specified packet and code", model);
 
         return ResponseEntity.ok(response); // 200
     }
-
 }

@@ -17,7 +17,6 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.stream.Collectors;
 
 import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.linkTo;
 import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn;
@@ -28,7 +27,6 @@ public class TicketController
 {
 
     private final TicketService ticketService;
-    private final Mapper<TicketEntity, TicketDto> ticketMapper;
     private final EventService eventService;
     private final PacketService packetService;
     private final TicketModelAssembler ticketAssembler;
@@ -36,11 +34,9 @@ public class TicketController
     @Autowired
     public TicketController(
             TicketService ticketService,
-            Mapper<TicketEntity, TicketDto> ticketMapper,
             EventService eventService,
             PacketService packetService, TicketModelAssembler ticketAssembler)
     {
-       this.ticketMapper = ticketMapper;
        this.ticketService = ticketService;
        this.eventService = eventService;
        this.packetService = packetService;
@@ -50,20 +46,20 @@ public class TicketController
     @GetMapping("/tickets")
     public ResponseEntity<ApiResponse<CollectionModel<EntityModel<TicketDto>>>> getAllTickets() {
 
-        List<TicketEntity> tickets = ticketService.findAll();
+        List<TicketDto> tickets = ticketService.findAll();
 
         if (tickets.isEmpty()) {
-            new ApiResponse<>("No tickets found.", null);        }
-
-        List<TicketDto> dtos = tickets.stream()
-                .map(ticketMapper::mapTo)
-                .collect(Collectors.toList());
+            return ResponseEntity.ok(
+                    new ApiResponse<>("No tickets found.", null)
+            );
+        }
 
         CollectionModel<EntityModel<TicketDto>> collectionModel =
-                ticketAssembler.toCollectionModel(dtos);
+                ticketAssembler.toCollectionModel(tickets);
 
         ApiResponse<CollectionModel<EntityModel<TicketDto>>> response =
                 new ApiResponse<>("Tickets retrieved successfully", collectionModel);
+
         return ResponseEntity.ok(response);
     }
 
@@ -71,7 +67,7 @@ public class TicketController
     public ResponseEntity<ApiResponse<EntityModel<TicketDto>>> getTicket(
             @PathVariable("code") String code) {
 
-        Optional<TicketEntity> foundTicket = ticketService.findById(code);
+        Optional<TicketDto> foundTicket = ticketService.findById(code);
 
         if (foundTicket.isEmpty()){
             ApiResponse<EntityModel<TicketDto>> response =
@@ -80,9 +76,7 @@ public class TicketController
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
         }
 
-        TicketDto dto = ticketMapper.mapTo(foundTicket.get());
-
-        EntityModel<TicketDto> model = ticketAssembler.toModel(dto);
+        EntityModel<TicketDto> model = ticketAssembler.toModel(foundTicket.get());
 
         ApiResponse<EntityModel<TicketDto>> response =
                 new ApiResponse<>("Ticket found successfully", model);
@@ -90,9 +84,13 @@ public class TicketController
         return ResponseEntity.ok(response);
     }
 
-    @PostMapping(path = "/tickets")
+    @PutMapping(path = "/tickets/{ticketCode}")
     public ResponseEntity<ApiResponse<EntityModel<TicketDto>>> createTicket(
-            @RequestBody TicketDto ticketDto) {
+            @PathVariable String ticketCode,
+            @RequestBody TicketDto ticketDto
+    ) {
+
+        ticketDto.setTicketCode(ticketCode);
 
         if ((ticketDto.getEventId() == null && ticketDto.getPacketId() == null) ||
                 (ticketDto.getEventId() != null && ticketDto.getPacketId() != null)) {
@@ -102,6 +100,7 @@ public class TicketController
             return ResponseEntity.unprocessableEntity().body(errorResponse); // 422
         }
 
+        // validare eveniment existent
         if (ticketDto.getEventId() != null) {
             boolean eventExists = eventService.findById(ticketDto.getEventId()).isPresent();
             if (!eventExists) {
@@ -111,6 +110,7 @@ public class TicketController
             }
         }
 
+        // validare packet existent
         if (ticketDto.getPacketId() != null) {
             boolean packetExists = packetService.findById(ticketDto.getPacketId()).isPresent();
             if (!packetExists) {
@@ -121,19 +121,28 @@ public class TicketController
         }
 
         try {
-            TicketEntity ticketEntity = ticketMapper.mapFrom(ticketDto);
-            TicketEntity savedTicket = ticketService.createTicket(ticketEntity);
+            // verificare daca biletul exista deja
+            boolean exists = ticketService.existsById(ticketCode);
 
-            TicketDto savedDto = ticketMapper.mapTo(savedTicket);
+            TicketDto savedDto = ticketService.createTicket(ticketDto);
+
             EntityModel<TicketDto> entityModel = ticketAssembler.toModel(savedDto);
 
             ApiResponse<EntityModel<TicketDto>> response =
-                    new ApiResponse<>("Ticket created successfully", entityModel);
+                    new ApiResponse<>(exists ? "Ticket updated successfully"
+                            : "Ticket created successfully",
+                            entityModel);
 
-            return ResponseEntity.created(
-                            linkTo(methodOn(TicketController.class)
-                                    .getTicket(savedDto.getTicketCode())).toUri())
-                    .body(response); // 201
+            if (!exists) {
+                // ticket nou -> 201
+                return ResponseEntity.created(
+                        linkTo(methodOn(TicketController.class)
+                                .getTicket(ticketCode)).toUri()
+                ).body(response);
+            }
+
+            // ticket existent deja -> 200 ok
+            return ResponseEntity.ok(response);
 
         } catch (Exception e) {
             ApiResponse<EntityModel<TicketDto>> errorResponse =
@@ -142,10 +151,10 @@ public class TicketController
         }
     }
 
-
     @DeleteMapping("/tickets/{code}")
     public ResponseEntity<ApiResponse<EntityModel<TicketDto>>> deleteTicket(@PathVariable String code) {
-        Optional<TicketEntity> foundTicket = ticketService.findById(code);
+
+        Optional<TicketDto> foundTicket = ticketService.findById(code);
 
         if (foundTicket.isEmpty()) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
@@ -155,15 +164,18 @@ public class TicketController
         try {
             ticketService.deleteById(code);
 
-            TicketDto deletedDto = ticketMapper.mapTo(foundTicket.get());
-            EntityModel<TicketDto> entityModel = ticketAssembler.toModel(deletedDto);
+            EntityModel<TicketDto> entityModel = ticketAssembler.toModel(foundTicket.get());
 
-            return ResponseEntity.ok(
-                    new ApiResponse<>("Ticket deleted successfully", entityModel)); // 200
+            ApiResponse<EntityModel<TicketDto>> successResponse =
+                    new ApiResponse<>("Ticket deleted successfully", entityModel); // 200
+
+            return ResponseEntity.ok(successResponse);
 
         } catch (Exception e) {
+            ApiResponse<EntityModel<TicketDto>> errorResponse =
+                    new ApiResponse<>("Unexpected error while deleting ticket: " + e.getMessage(), null);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(new ApiResponse<>("Unexpected error while deleting ticket: " + e.getMessage(), null)); // 500
+                    .body(errorResponse); // 500
         }
     }
 }

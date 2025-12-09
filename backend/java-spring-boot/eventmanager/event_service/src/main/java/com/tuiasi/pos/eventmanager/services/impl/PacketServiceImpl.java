@@ -1,6 +1,8 @@
 package com.tuiasi.pos.eventmanager.services.impl;
 
+import com.tuiasi.pos.eventmanager.domain.dtos.PacketDto;
 import com.tuiasi.pos.eventmanager.domain.entities.PacketEntity;
+import com.tuiasi.pos.eventmanager.mappers.Mapper;
 import com.tuiasi.pos.eventmanager.repositories.PacketRepository;
 import com.tuiasi.pos.eventmanager.services.PacketService;
 import org.springframework.stereotype.Service;
@@ -14,25 +16,32 @@ import java.util.stream.StreamSupport;
 public class PacketServiceImpl implements PacketService {
 
     private final PacketRepository packetRepository;
+    private final Mapper<PacketEntity, PacketDto> packetMapper;
 
-    public PacketServiceImpl(PacketRepository packetRepository)
+    public PacketServiceImpl(PacketRepository packetRepository, Mapper<PacketEntity, PacketDto> packetMapper)
     {
         this.packetRepository = packetRepository;
+        this.packetMapper = packetMapper;
     }
 
     @Override
-    public PacketEntity createPacket(PacketEntity packetEntity) {
-        return packetRepository.save(packetEntity);
+    public List<PacketDto> findAll() {
+        return StreamSupport.stream(packetRepository.findAll().spliterator(), false)
+                .map(packetMapper::mapTo)
+                .collect(Collectors.toList());
     }
 
     @Override
-    public List<PacketEntity> findAll() {
-        return StreamSupport.stream(packetRepository.findAll().spliterator(), false).collect(Collectors.toList());
+    public Optional<PacketDto> findById(Integer id) {
+        return packetRepository.findById(id)
+                .map(packetMapper::mapTo);
     }
 
     @Override
-    public Optional<PacketEntity> findById(Integer id) {
-        return packetRepository.findById(id);
+    public PacketDto createPacket(PacketDto packetDto) {
+        PacketEntity entity = packetMapper.mapFrom(packetDto);
+        PacketEntity savedEntity = packetRepository.save(entity);
+        return packetMapper.mapTo(savedEntity);
     }
 
     @Override

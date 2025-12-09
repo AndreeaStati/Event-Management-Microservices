@@ -1,5 +1,6 @@
 package com.tuiasi.pos.eventmanager.services;
 
+import com.tuiasi.pos.eventmanager.domain.dtos.EventDto;
 import com.tuiasi.pos.eventmanager.domain.entities.EventEntity;
 
 import java.util.List;
@@ -7,11 +8,11 @@ import java.util.Optional;
 
 public interface EventService {
 
-    List<EventEntity> findAll();
+    List<EventDto> findAll();
 
-    Optional<EventEntity> findById(Integer eventId);
+    Optional<EventDto> findById(Integer eventId);
 
-    EventEntity createEvent(EventEntity eventEntity);
+    EventDto createEvent(EventDto eventDto);
 
     boolean existsById(Integer eventId);
 
@@ -19,9 +20,9 @@ public interface EventService {
 
     boolean existsByName(String name);
 
-    List<EventEntity> findEventsByLocation(String location);
+    List<EventDto> findEventsByLocation(String location);
 
-    List<EventEntity> findEventsByName(String name);
+    List<EventDto> findEventsByName(String name);
 
 }
 

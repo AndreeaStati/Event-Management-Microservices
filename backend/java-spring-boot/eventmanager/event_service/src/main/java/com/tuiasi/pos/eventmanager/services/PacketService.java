@@ -1,16 +1,17 @@
 package com.tuiasi.pos.eventmanager.services;
 
+import com.tuiasi.pos.eventmanager.domain.dtos.PacketDto;
 import com.tuiasi.pos.eventmanager.domain.entities.PacketEntity;
 
 import java.util.List;
 import java.util.Optional;
 
 public interface PacketService {
-    PacketEntity createPacket(PacketEntity packetEntity);
+    PacketDto createPacket(PacketDto packetDto);
 
-    List<PacketEntity> findAll();
+    List<PacketDto> findAll();
 
-    Optional<PacketEntity> findById(Integer id);
+    Optional<PacketDto> findById(Integer id);
 
     boolean existById(Integer id);
 

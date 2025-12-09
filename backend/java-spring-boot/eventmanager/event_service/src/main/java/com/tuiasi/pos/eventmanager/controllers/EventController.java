@@ -6,9 +6,9 @@ import com.tuiasi.pos.eventmanager.config.assemblers.EventPacketModelAssembler;
 import com.tuiasi.pos.eventmanager.config.assemblers.TicketModelAssembler;
 import com.tuiasi.pos.eventmanager.domain.dtos.EventDto;
 import com.tuiasi.pos.eventmanager.domain.dtos.EventPacketDto;
+import com.tuiasi.pos.eventmanager.domain.dtos.PacketDto;
 import com.tuiasi.pos.eventmanager.domain.dtos.TicketDto;
 import com.tuiasi.pos.eventmanager.domain.entities.*;
-import com.tuiasi.pos.eventmanager.mappers.Mapper;
 import com.tuiasi.pos.eventmanager.services.EventPacketService;
 import com.tuiasi.pos.eventmanager.services.EventService;
 import com.tuiasi.pos.eventmanager.services.PacketService;
@@ -21,7 +21,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.*;
-import java.util.stream.Collectors;
 
 import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.linkTo;
 import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn;
@@ -35,9 +34,6 @@ public class EventController {
     private final TicketService ticketService;
     private final EventPacketService eventPacketService;
 
-    private final Mapper<EventEntity, EventDto> eventMapper;
-    private final Mapper<TicketEntity, TicketDto> ticketMapper;
-    private final Mapper<EventPacketEntity, EventPacketDto> eventPacketMapper;
 
     private final EventModelAssembler eventAssembler;
     private final EventPacketModelAssembler eventPacketAssembler;
@@ -50,18 +46,15 @@ public class EventController {
                            TicketService ticketService,
                            EventPacketService eventPacketService,
 
-                           Mapper<EventEntity, EventDto> eventMapper,
-                           Mapper<TicketEntity, TicketDto> ticketMapper,
-                           Mapper<EventPacketEntity, EventPacketDto> eventPacketMapper, EventModelAssembler eventAssembler, EventPacketModelAssembler eventPacketAssembler, TicketModelAssembler ticketAssembler) {
+                           EventModelAssembler eventAssembler,
+                           EventPacketModelAssembler eventPacketAssembler,
+                           TicketModelAssembler ticketAssembler) {
 
         this.eventService = eventService;
         this.packetService = packetService;
         this.ticketService = ticketService;
         this.eventPacketService = eventPacketService;
 
-        this.eventMapper = eventMapper;
-        this.ticketMapper = ticketMapper;
-        this.eventPacketMapper = eventPacketMapper;
         this.eventAssembler = eventAssembler;
         this.eventPacketAssembler = eventPacketAssembler;
         this.ticketAssembler = ticketAssembler;
@@ -72,7 +65,7 @@ public class EventController {
             @RequestParam(name = "location", required = false) String location,
             @RequestParam(name = "name", required = false) String name) {
 
-        List<EventEntity> events;
+        List<EventDto> events;
 
         if (name != null && !name.isEmpty()) {
             events = eventService.findEventsByName(name);
@@ -83,26 +76,25 @@ public class EventController {
         }
 
         if (events.isEmpty()) {
-            new ApiResponse<>("No events found for the given filter", null);        }
-
-        List<EventDto> dtos = events.stream()
-                .map(eventMapper::mapTo)
-                .collect(Collectors.toList());
+            return ResponseEntity.ok(
+                    new ApiResponse<>("No events found for the given filter", null)
+            );
+        }
 
         CollectionModel<EntityModel<EventDto>> collectionModel =
-                eventAssembler.toCollectionModel(dtos, location, name);
+                eventAssembler.toCollectionModel(events, location, name);
 
         ApiResponse<CollectionModel<EntityModel<EventDto>>> response =
                 new ApiResponse<>("Events retrieved successfully", collectionModel);
+
         return ResponseEntity.ok(response);
     }
-
 
     @GetMapping(path = "events/{eventId}")
     public ResponseEntity<ApiResponse<EntityModel<EventDto>>> getEvent(
             @PathVariable Integer eventId) {
 
-        Optional<EventEntity> foundEvent = eventService.findById(eventId);
+        Optional<EventDto> foundEvent = eventService.findById(eventId);
 
         if (foundEvent.isEmpty()) {
             ApiResponse<EntityModel<EventDto>> response =
@@ -111,9 +103,7 @@ public class EventController {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
         }
 
-        EventDto dto = eventMapper.mapTo(foundEvent.get());
-
-        EntityModel<EventDto> model = eventAssembler.toModel(dto);
+        EntityModel<EventDto> model = eventAssembler.toModel(foundEvent.get());
 
         ApiResponse<EntityModel<EventDto>> response =
                 new ApiResponse<>("Event found successfully", model);
@@ -122,23 +112,25 @@ public class EventController {
     }
 
     @PostMapping(path = "/events")
-    public ResponseEntity<ApiResponse<EntityModel<EventDto>>> createEvent(@RequestBody EventDto eventDto) {
+    public ResponseEntity<ApiResponse<EntityModel<EventDto>>> createEvent(
+            @RequestBody EventDto eventDto) {
+
         if (eventDto.getName() == null || eventDto.getName().isEmpty()) {
             ApiResponse<EntityModel<EventDto>> errorResponse =
                     new ApiResponse<>("Event name is required", null);
-            return ResponseEntity.unprocessableEntity().body(errorResponse); // 422
+
+            return ResponseEntity.unprocessableEntity().body(errorResponse);
         }
 
         if (eventService.existsByName(eventDto.getName())) {
             ApiResponse<EntityModel<EventDto>> conflictResponse =
                     new ApiResponse<>("An event with this name already exists", null);
-            return ResponseEntity.status(HttpStatus.CONFLICT).body(conflictResponse); // 409
+
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(conflictResponse);
         }
 
-        EventEntity eventEntity = eventMapper.mapFrom(eventDto);
-        EventEntity savedEvent = eventService.createEvent(eventEntity);
+        EventDto savedDto = eventService.createEvent(eventDto);
 
-        EventDto savedDto = eventMapper.mapTo(savedEvent);
         EntityModel<EventDto> entityModel = eventAssembler.toModel(savedDto);
 
         ApiResponse<EntityModel<EventDto>> response =
@@ -146,48 +138,53 @@ public class EventController {
 
         return ResponseEntity.created(
                         linkTo(methodOn(EventController.class).getEvent(savedDto.getEventId())).toUri())
-                .body(response); // 201
-
+                .body(response);
     }
 
     @DeleteMapping(path = "/events/{eventId}")
     public ResponseEntity<ApiResponse<EntityModel<EventDto>>> deleteEvent(
             @PathVariable Integer eventId)
     {
-        Optional<EventEntity> foundEvent = eventService.findById(eventId);
+        Optional<EventDto> foundEvent = eventService.findById(eventId);
 
         if (foundEvent.isEmpty()) {
             ApiResponse<EntityModel<EventDto>> notFoundResponse =
                     new ApiResponse<>("Event not found with ID " + eventId + ". Please check the event ID and try again.", null);
+
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(notFoundResponse);
         }
 
         try {
             eventService.deleteById(eventId);
 
-            EventDto deletedDto = eventMapper.mapTo(foundEvent.get());
-            EntityModel<EventDto> entityModel = eventAssembler.toModel(deletedDto);
+            EntityModel<EventDto> entityModel = eventAssembler.toModel(foundEvent.get());
 
             ApiResponse<EntityModel<EventDto>> successResponse =
                     new ApiResponse<>("Event deleted successfully", entityModel);
 
             return ResponseEntity.ok(successResponse);
 
-
         } catch (org.springframework.dao.DataIntegrityViolationException e) {
+
             ApiResponse<EntityModel<EventDto>> conflictResponse =
-                    new ApiResponse<>("Cannot delete event with ID " + eventId
-                            + " because there are related tickets or event-packets. Please delete those first.", null);
+                    new ApiResponse<>(
+                            "Cannot delete event with ID " + eventId
+                                    + " because there are related tickets or event-packets. Please delete those first.", null
+                    );
             return ResponseEntity.status(HttpStatus.CONFLICT).body(conflictResponse);
 
         } catch (Exception e) {
             ApiResponse<EntityModel<EventDto>> errorResponse =
-                    new ApiResponse<>("Unexpected error while deleting event: " + e.getMessage(), null);
+                    new ApiResponse<>(
+                            "Unexpected error while deleting event: "  + e.getMessage(),
+                            null
+                    );
+
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);
         }
     }
 
-    /* _______________________________________________________________________________________________________________________________----*/
+    /* _______________________________________________________________________________________________________________________________*/
 
 
     @GetMapping(path = "/events/{eventId}/event-packets")
@@ -195,7 +192,8 @@ public class EventController {
             @PathVariable Integer eventId) {
 
         // Verificare dacă evenimentul exista
-        Optional<EventEntity> event = eventService.findById(eventId);
+
+        Optional<EventDto> event = eventService.findById(eventId);
         if (event.isEmpty()) {
             ApiResponse<CollectionModel<EntityModel<EventPacketDto>>> notFoundResponse =
                     new ApiResponse<>("Event not found with ID " + eventId, null);
@@ -203,16 +201,11 @@ public class EventController {
         }
 
         // Preluare asociere event-packet
-        List<EventPacketEntity> eventPackets = eventPacketService.findByEventId(eventId);
-
-        // Mapare DTO-uri
-        List<EventPacketDto> dtos = eventPackets.stream()
-                .map(eventPacketMapper::mapTo)
-                .collect(Collectors.toList());
+        List<EventPacketDto> eventPackets = eventPacketService.findByEventId(eventId);
 
         // HATEOAS
         CollectionModel<EntityModel<EventPacketDto>> collectionModel =
-                eventPacketAssembler.toCollectionModel(dtos);
+                eventPacketAssembler.toCollectionModel(eventPackets);
 
         // raspuns
         ApiResponse<CollectionModel<EntityModel<EventPacketDto>>> response =
@@ -227,7 +220,8 @@ public class EventController {
             @PathVariable Integer eventId,
             @RequestBody EventPacketDto eventPacketDto) {
 
-        Optional<EventEntity> foundEvent = eventService.findById(eventId);
+        // validare: existenta evenimentului
+        Optional<EventDto> foundEvent = eventService.findById(eventId);
         if (foundEvent.isEmpty())
         {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
@@ -237,6 +231,7 @@ public class EventController {
                     ));
         }
 
+        // validare: id ul din dto trebuie sa fie identic cu cel din url
         if (!eventId.equals(eventPacketDto.getEventId())) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                     .body(Map.of(
@@ -246,7 +241,8 @@ public class EventController {
         }
 
 
-        Optional<PacketEntity> packet = packetService.findById(eventPacketDto.getPacketId());
+        // validare: existenta packet
+        Optional<PacketDto> packet = packetService.findById(eventPacketDto.getPacketId());
         if (packet.isEmpty()) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
                     .body(Map.of(
@@ -255,6 +251,7 @@ public class EventController {
                     ));
         }
 
+        // validare: existenta asociere event-packet
         EventPacketId eventPacketId = new EventPacketId(eventId, eventPacketDto.getPacketId());
         if (eventPacketService.existsById(eventPacketId)) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
@@ -264,22 +261,14 @@ public class EventController {
                     ));
         }
 
-        EventPacketEntity eventPacketEntity = EventPacketEntity.builder()
-                .eventId(eventPacketDto.getEventId())
-                .packetId(eventPacketDto.getPacketId())
-                .event(foundEvent.get())
-                .packet(packet.get())
-                .build();
+        // creare dto
+        EventPacketDto savedEventPacket = eventPacketService.createEventPacket(eventPacketDto);
 
-        EventPacketEntity savedEventPacket = eventPacketService.createEventPacket(eventPacketEntity);
+        // hateoas
+        EntityModel<EventPacketDto> model = eventPacketAssembler.toModel(savedEventPacket);
 
-        EventPacketDto savedEventPacketDto = eventPacketMapper.mapTo(savedEventPacket);
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(Map.of(
-                        "status", "success",
-                        "message", "Event-Packet association created successfully",
-                        "data", savedEventPacketDto
-                ));
+                .body(new ApiResponse<>("Event-Packet association created successfully", model));
 
     }
 
@@ -287,8 +276,8 @@ public class EventController {
     public ResponseEntity<ApiResponse<CollectionModel<EntityModel<TicketDto>>>> getTicketsForEvent(
             @PathVariable Integer eventId) {
 
-        // Verificare daca evenimentul exista
-        Optional<EventEntity> foundEvent = eventService.findById(eventId);
+        // validare: evenimentul exista
+        Optional<EventDto> foundEvent = eventService.findById(eventId);
         if (foundEvent.isEmpty()) {
             ApiResponse<CollectionModel<EntityModel<TicketDto>>> notFoundResponse =
                     new ApiResponse<>("Event not found with ID " + eventId, null);
@@ -296,19 +285,14 @@ public class EventController {
         }
 
         // Preluare bilete asociate evenimentului
-        List<TicketEntity> tickets = ticketService.findByEventId(eventId);
-
-        // Mapare DTO-uri
-        List<TicketDto> ticketDtos = tickets.stream()
-                .map(ticketMapper::mapTo)
-                .collect(Collectors.toList());
+        List<TicketDto> tickets = ticketService.findByEventId(eventId);
 
         //  HATEOAS
         CollectionModel<EntityModel<TicketDto>> collectionModel =
-                ticketAssembler.toCollectionModel(ticketDtos);
+                ticketAssembler.toCollectionModel(tickets);
 
         // raspuns
-        String message = ticketDtos.isEmpty()
+        String message = tickets.isEmpty()
                 ? "No tickets found for this event"
                 : "Tickets fetched successfully";
 
@@ -325,7 +309,7 @@ public class EventController {
             @PathVariable String code) {
 
         // Verificare existenta eveniment
-        Optional<EventEntity> event = eventService.findById(eventId);
+        Optional<EventDto> event = eventService.findById(eventId);
         if (event.isEmpty()) {
             ApiResponse<EntityModel<TicketDto>> notFoundResponse =
                     new ApiResponse<>("Event not found with ID " + eventId, null);
@@ -333,16 +317,15 @@ public class EventController {
         }
 
         // Preluare bilet asociat evenimentului
-        Optional<TicketEntity> ticket = ticketService.getTicketForEvent(eventId, code);
+        Optional<TicketDto> ticket = ticketService.getTicketForEvent(eventId, code);
         if (ticket.isEmpty()) {
             ApiResponse<EntityModel<TicketDto>> notFoundResponse =
                     new ApiResponse<>("No ticket found for event ID " + eventId + " and code '" + code + "'", null);
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(notFoundResponse); // 404
         }
 
-        // Mapare DTO + creare HATEOAS
-        TicketDto ticketDto = ticketMapper.mapTo(ticket.get());
-        EntityModel<TicketDto> entityModel = ticketAssembler.toModel(ticketDto);
+        // HATEOAS
+        EntityModel<TicketDto> entityModel = ticketAssembler.toModel(ticket.get());
 
         ApiResponse<EntityModel<TicketDto>> response =
                 new ApiResponse<>("Ticket found for the specified event and code", entityModel);

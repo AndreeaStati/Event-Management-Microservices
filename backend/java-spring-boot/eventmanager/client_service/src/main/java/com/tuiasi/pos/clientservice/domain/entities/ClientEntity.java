@@ -16,7 +16,6 @@ import java.util.Map;
 @NoArgsConstructor
 @AllArgsConstructor
 @Data
-@Builder
 @Document (collection = "clients")
 public class ClientEntity {
 

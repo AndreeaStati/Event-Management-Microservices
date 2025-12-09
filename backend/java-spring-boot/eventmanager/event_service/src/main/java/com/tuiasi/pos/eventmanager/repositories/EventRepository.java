@@ -14,7 +14,7 @@ public interface EventRepository extends JpaRepository<EventEntity, Integer> {
     boolean existsByName(String name);
 
     @Query("SELECT e from EventEntity e where e.location = ?1")
-    Iterable<EventEntity> findEventsWithSpecifiedLocation(String location);
+    List<EventEntity> findEventsWithSpecifiedLocation(String location);
 
     @Query("SELECT e FROM EventEntity e WHERE LOWER(e.name) LIKE LOWER(CONCAT('%', ?1, '%'))")
     List<EventEntity> findEventsByNameContaining(String name);

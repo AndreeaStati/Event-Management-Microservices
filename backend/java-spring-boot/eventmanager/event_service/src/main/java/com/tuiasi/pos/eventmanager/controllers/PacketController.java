@@ -41,18 +41,16 @@ public class PacketController {
     @GetMapping(path = "/packets")
     public ResponseEntity<ApiResponse<CollectionModel<EntityModel<PacketDto>>>> getAllPackets()
     {
-        List<PacketEntity> packets = packetService.findAll();
+        List<PacketDto> packets = packetService.findAll();
 
-        if (packets.isEmpty()){
-            new ApiResponse<>("No packets found", null);
+        if (packets.isEmpty()) {
+            return ResponseEntity.ok(
+                    new ApiResponse<>("No packets found", null)
+            );
         }
 
-        List<PacketDto> dtos = packets.stream()
-                .map(packetMapper::mapTo)
-                .collect(Collectors.toList());
-
         CollectionModel<EntityModel<PacketDto>> collectionModel =
-                packetAssembler.toCollectionModel(dtos);
+                packetAssembler.toCollectionModel(packets);
 
         ApiResponse<CollectionModel<EntityModel<PacketDto>>> response =
                 new ApiResponse<>("Packets retrieved successfully", collectionModel);
@@ -65,7 +63,7 @@ public class PacketController {
             @PathVariable("packetId") Integer packetId)
     {
 
-        Optional<PacketEntity> foundPacket = packetService.findById(packetId);
+        Optional<PacketDto> foundPacket = packetService.findById(packetId);
 
         if (foundPacket.isEmpty()){
             ApiResponse<EntityModel<PacketDto>> response =
@@ -74,16 +72,13 @@ public class PacketController {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
         }
 
-        PacketDto dto = packetMapper.mapTo(foundPacket.get());
-
-        EntityModel<PacketDto> model = packetAssembler.toModel(dto);
+        EntityModel<PacketDto> model = packetAssembler.toModel(foundPacket.get());
 
         ApiResponse<EntityModel<PacketDto>> response =
                 new ApiResponse<>("Packet found successfully", model);
 
         return ResponseEntity.ok(response);
     }
-
 
     @PostMapping(path="/packets")
     public ResponseEntity<ApiResponse<EntityModel<PacketDto>>> createPacket(
@@ -101,10 +96,8 @@ public class PacketController {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(conflictResponse); // 409
         }
 
-        PacketEntity packetEntity = packetMapper.mapFrom(packetDto);
-        PacketEntity savePacket = packetService.createPacket(packetEntity);
+        PacketDto savedDto = packetService.createPacket(packetDto);
 
-        PacketDto savedDto = packetMapper.mapTo(savePacket);
         EntityModel<PacketDto> entityModel = packetAssembler.toModel(savedDto);
 
         ApiResponse<EntityModel<PacketDto>> response =
@@ -117,8 +110,9 @@ public class PacketController {
 
     @DeleteMapping(path = "/packets/{packetId}")
     public ResponseEntity<ApiResponse<EntityModel<PacketDto>>> deletePacket(
-            @PathVariable Integer packetId) {
-        Optional<PacketEntity> foundPacket = packetService.findById(packetId);
+            @PathVariable Integer packetId)
+    {
+        Optional<PacketDto> foundPacket = packetService.findById(packetId);
 
         if (foundPacket.isEmpty()) {
             ApiResponse<EntityModel<PacketDto>> notFoundResponse =
@@ -129,14 +123,12 @@ public class PacketController {
         try {
             packetService.deleteById(packetId);
 
-            PacketDto deletedDto = packetMapper.mapTo(foundPacket.get());
-            EntityModel<PacketDto> entityModel = packetAssembler.toModel(deletedDto);
+            EntityModel<PacketDto> entityModel = packetAssembler.toModel(foundPacket.get());
 
             ApiResponse<EntityModel<PacketDto>> successResponse =
                     new ApiResponse<>("Packet deleted successfully", entityModel);
 
             return ResponseEntity.ok(successResponse); // 200 OK
-
 
         } catch (org.springframework.dao.DataIntegrityViolationException e) {
             ApiResponse<EntityModel<PacketDto>> conflictResponse =
