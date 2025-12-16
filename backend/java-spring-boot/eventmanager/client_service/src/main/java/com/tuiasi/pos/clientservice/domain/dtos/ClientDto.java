@@ -1,6 +1,7 @@
 package com.tuiasi.pos.clientservice.domain.dtos;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.*;
 
 import java.util.HashMap;
@@ -10,19 +11,24 @@ import java.util.Map;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
+@Schema(description = "Client profile data")
 public class ClientDto {
 
+    @Schema(description = "Client unique identifier", example = "64f1a2c9a0b12345")
     private String id;
+
+    @Schema(description = "Client email address", example = "user@email.com")
     private String email;
 
-    @JsonProperty("first_name")
+    @Schema(description = "Client first name", example = "Ana")
     private String firstName;
 
-    @JsonProperty("last_name")
+    @Schema(description = "Client last name", example = "Popescu")
     private String lastName;
 
-    @JsonProperty("social_links")
-    private Map<String, String> socialLinks = new HashMap<>();
+    @Schema(description = "Client social media links")
+    private Map<String, String> socialLinks;
 
-    List<TicketInfoDto> tickets;
+    @Schema(description = "Tickets owned by the client")
+    private List<TicketInfoDto> tickets;
 }

@@ -34,9 +34,11 @@ public class EventPacketModelAssembler implements RepresentationModelAssembler<E
                     .withRel("packet"));
         }
 
-        eventPacketModel.add(linkTo(methodOn(EventPacketController.class)
-                .getAllEventPackets())
+        eventPacketModel.add(linkTo(
+                methodOn(EventPacketController.class)
+                        .getAllEventPackets(0, 10))
                 .withRel(IanaLinkRelations.COLLECTION));
+
 
         return eventPacketModel;
     }

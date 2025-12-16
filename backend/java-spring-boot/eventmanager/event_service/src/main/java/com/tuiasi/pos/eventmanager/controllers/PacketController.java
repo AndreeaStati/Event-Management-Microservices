@@ -1,11 +1,15 @@
 package com.tuiasi.pos.eventmanager.controllers;
 
-import com.tuiasi.pos.eventmanager.ApiResponse;
+import com.tuiasi.pos.eventmanager.ApiResult;
 import com.tuiasi.pos.eventmanager.config.assemblers.PacketModelAssembler;
 import com.tuiasi.pos.eventmanager.domain.dtos.PacketDto;
 import com.tuiasi.pos.eventmanager.domain.entities.PacketEntity;
 import com.tuiasi.pos.eventmanager.mappers.Mapper;
 import com.tuiasi.pos.eventmanager.services.PacketService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.hateoas.CollectionModel;
 import org.springframework.hateoas.EntityModel;
@@ -15,84 +19,94 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.stream.Collectors;
 
 import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.linkTo;
 import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn;
 
+@Tag(name = "Packets", description = "CRUD operations and related resources for packets")
 @RestController
 @RequestMapping("/api/event-manager/")
 public class PacketController {
 
     private final PacketService packetService;
-    private final Mapper<PacketEntity, PacketDto> packetMapper;
-
     private final PacketModelAssembler packetAssembler;
 
     @Autowired
     public PacketController(PacketService packetService,
-                            Mapper<PacketEntity, PacketDto> packetMapper,
                             PacketModelAssembler packetAssembler){
         this.packetService = packetService;
-        this.packetMapper = packetMapper;
         this.packetAssembler = packetAssembler;
     }
 
+    @Operation(summary = "Get all packets", description = "Retrieve packets")
     @GetMapping(path = "/packets")
-    public ResponseEntity<ApiResponse<CollectionModel<EntityModel<PacketDto>>>> getAllPackets()
+    public ResponseEntity<ApiResult<CollectionModel<EntityModel<PacketDto>>>> getAllPackets()
     {
         List<PacketDto> packets = packetService.findAll();
 
         if (packets.isEmpty()) {
             return ResponseEntity.ok(
-                    new ApiResponse<>("No packets found", null)
+                    new ApiResult<>("No packets found", null)
             );
         }
 
         CollectionModel<EntityModel<PacketDto>> collectionModel =
                 packetAssembler.toCollectionModel(packets);
 
-        ApiResponse<CollectionModel<EntityModel<PacketDto>>> response =
-                new ApiResponse<>("Packets retrieved successfully", collectionModel);
+        ApiResult<CollectionModel<EntityModel<PacketDto>>> response =
+                new ApiResult<>("Packets retrieved successfully", collectionModel);
 
         return ResponseEntity.ok(response);
     }
 
+    @Operation(
+            summary = "Get packet by ID",
+            description = "Returns details about a specific packet using its ID"
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Packet retrieved successfully"),
+            @ApiResponse(responseCode = "404", description = "Packet not found")
+    })
     @GetMapping(path = "/packets/{packetId}")
-    public ResponseEntity<ApiResponse<EntityModel<PacketDto>>> getPacket(
+    public ResponseEntity<ApiResult<EntityModel<PacketDto>>> getPacket(
             @PathVariable("packetId") Integer packetId)
     {
 
         Optional<PacketDto> foundPacket = packetService.findById(packetId);
 
         if (foundPacket.isEmpty()){
-            ApiResponse<EntityModel<PacketDto>> response =
-                    new ApiResponse<>("Packet not found with ID " + packetId, null);
+            ApiResult<EntityModel<PacketDto>> response =
+                    new ApiResult<>("Packet not found with ID " + packetId, null);
 
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
         }
 
         EntityModel<PacketDto> model = packetAssembler.toModel(foundPacket.get());
 
-        ApiResponse<EntityModel<PacketDto>> response =
-                new ApiResponse<>("Packet found successfully", model);
+        ApiResult<EntityModel<PacketDto>> response =
+                new ApiResult<>("Packet found successfully", model);
 
         return ResponseEntity.ok(response);
     }
 
+    @Operation(summary = "Create a new packet")
     @PostMapping(path="/packets")
-    public ResponseEntity<ApiResponse<EntityModel<PacketDto>>> createPacket(
+    public ResponseEntity<ApiResult<EntityModel<PacketDto>>> createPacket(
+            @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                    description = "The packet details",
+                    required = true
+            )
             @RequestBody PacketDto packetDto) {
 
         if (packetDto.getName() == null || packetDto.getName().isEmpty()) {
-            ApiResponse<EntityModel<PacketDto>> errorResponse =
-                    new ApiResponse<>("Packet name is required", null);
+            ApiResult<EntityModel<PacketDto>> errorResponse =
+                    new ApiResult<>("Packet name is required", null);
             return ResponseEntity.unprocessableEntity().body(errorResponse); // 422
         }
 
         if (packetService.existsByName(packetDto.getName())) {
-            ApiResponse<EntityModel<PacketDto>> conflictResponse =
-                    new ApiResponse<>("A packet with this name already exists", null);
+            ApiResult<EntityModel<PacketDto>> conflictResponse =
+                    new ApiResult<>("A packet with this name already exists", null);
             return ResponseEntity.status(HttpStatus.CONFLICT).body(conflictResponse); // 409
         }
 
@@ -100,23 +114,33 @@ public class PacketController {
 
         EntityModel<PacketDto> entityModel = packetAssembler.toModel(savedDto);
 
-        ApiResponse<EntityModel<PacketDto>> response =
-                new ApiResponse<>("Packet created successfully", entityModel);
+        ApiResult<EntityModel<PacketDto>> response =
+                new ApiResult<>("Packet created successfully", entityModel);
 
         return ResponseEntity.created(
                         linkTo(methodOn(PacketController.class).getPacket(savedDto.getPacketId())).toUri())
                 .body(response); // 201
     }
 
+    @Operation(
+            summary = "Delete packet by ID",
+            description = "Deletes an packet identified by its ID. The packet cannot be deleted if it has related tickets or event-packets."
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Packet deleted successfully"),
+            @ApiResponse(responseCode = "404", description = "Packet not found"),
+            @ApiResponse(responseCode = "409", description = "Packet cannot be deleted due to existing related data"),
+            @ApiResponse(responseCode = "500", description = "Unexpected internal server error")
+    })
     @DeleteMapping(path = "/packets/{packetId}")
-    public ResponseEntity<ApiResponse<EntityModel<PacketDto>>> deletePacket(
+    public ResponseEntity<ApiResult<EntityModel<PacketDto>>> deletePacket(
             @PathVariable Integer packetId)
     {
         Optional<PacketDto> foundPacket = packetService.findById(packetId);
 
         if (foundPacket.isEmpty()) {
-            ApiResponse<EntityModel<PacketDto>> notFoundResponse =
-                    new ApiResponse<>("Packet not found with ID " + packetId + ". Please check the event ID and try again.", null);
+            ApiResult<EntityModel<PacketDto>> notFoundResponse =
+                    new ApiResult<>("Packet not found with ID " + packetId + ". Please check the event ID and try again.", null);
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(notFoundResponse); // 404 Not Found
         }
 
@@ -125,20 +149,20 @@ public class PacketController {
 
             EntityModel<PacketDto> entityModel = packetAssembler.toModel(foundPacket.get());
 
-            ApiResponse<EntityModel<PacketDto>> successResponse =
-                    new ApiResponse<>("Packet deleted successfully", entityModel);
+            ApiResult<EntityModel<PacketDto>> successResponse =
+                    new ApiResult<>("Packet deleted successfully", entityModel);
 
             return ResponseEntity.ok(successResponse); // 200 OK
 
         } catch (org.springframework.dao.DataIntegrityViolationException e) {
-            ApiResponse<EntityModel<PacketDto>> conflictResponse =
-                    new ApiResponse<>("Cannot delete packet with ID " + packetId
+            ApiResult<EntityModel<PacketDto>> conflictResponse =
+                    new ApiResult<>("Cannot delete packet with ID " + packetId
                             + " because there are related tickets or event-packets. Please delete those first.", null);
             return ResponseEntity.status(HttpStatus.CONFLICT).body(conflictResponse); // 409 Conflict
 
         } catch (Exception e) {
-            ApiResponse<EntityModel<PacketDto>> errorResponse =
-                    new ApiResponse<>("Unexpected error while deleting packet: " + e.getMessage(), null);
+            ApiResult<EntityModel<PacketDto>> errorResponse =
+                    new ApiResult<>("Unexpected error while deleting packet: " + e.getMessage(), null);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);
         }
     }

@@ -4,7 +4,7 @@ import lombok.*;
 
 @Getter
 @AllArgsConstructor
-public class ApiResponse<T> {
+public class ApiResult<T> {
     private String message;
     private T data;
 }

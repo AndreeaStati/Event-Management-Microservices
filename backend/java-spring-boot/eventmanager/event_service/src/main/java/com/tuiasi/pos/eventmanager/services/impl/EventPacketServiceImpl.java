@@ -6,6 +6,8 @@ import com.tuiasi.pos.eventmanager.domain.entities.EventPacketId;
 import com.tuiasi.pos.eventmanager.mappers.Mapper;
 import com.tuiasi.pos.eventmanager.repositories.EventPacketRepository;
 import com.tuiasi.pos.eventmanager.services.EventPacketService;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -14,7 +16,7 @@ import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 
 @Service
-public class EventPacketServiceImpl  implements EventPacketService {
+public class EventPacketServiceImpl implements EventPacketService {
 
     private final EventPacketRepository eventPacketRepository;
     private final Mapper<EventPacketEntity, EventPacketDto> eventPacketMapper;
@@ -32,6 +34,13 @@ public class EventPacketServiceImpl  implements EventPacketService {
                 .map(eventPacketMapper::mapTo)
                 .collect(Collectors.toList());
     }
+
+    @Override
+    public Page<EventPacketDto> findAll(Pageable pageable) {
+        return eventPacketRepository.findAll(pageable)
+                .map(eventPacketMapper::mapTo);
+    }
+
 
     @Override
     public Optional<EventPacketDto> findById(EventPacketId id) {

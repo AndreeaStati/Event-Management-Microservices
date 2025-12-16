@@ -1,8 +1,9 @@
 package com.tuiasi.pos.eventmanager.services;
 
 import com.tuiasi.pos.eventmanager.domain.dtos.EventPacketDto;
-import com.tuiasi.pos.eventmanager.domain.entities.EventPacketEntity;
 import com.tuiasi.pos.eventmanager.domain.entities.EventPacketId;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 
 import java.util.List;
 import java.util.Optional;
@@ -10,6 +11,8 @@ import java.util.Optional;
 public interface EventPacketService {
 
     List<EventPacketDto> findAll();
+
+    Page<EventPacketDto> findAll(Pageable pageable);
 
     Optional<EventPacketDto> findById(EventPacketId id);
 

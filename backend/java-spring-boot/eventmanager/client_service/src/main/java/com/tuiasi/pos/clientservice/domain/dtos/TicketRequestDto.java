@@ -1,20 +1,27 @@
 package com.tuiasi.pos.clientservice.domain.dtos;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.*;
-
-// Ticket Purchase Request Dto
 
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
+@Schema(description = "Ticket purchase request")
 public class TicketRequestDto {
-    @JsonProperty("event_id")
+
+    @Schema(
+            description = "Event ID (nullable if packet_id is set)",
+            example = "3",
+            nullable = true
+    )
     private Integer eventId;
 
-    @JsonProperty("packet_id")
+    @Schema(
+            description = "Packet ID (nullable if event_id is set)",
+            example = "10",
+            nullable = true
+    )
     private Integer packetId;
-
 }
-
 
