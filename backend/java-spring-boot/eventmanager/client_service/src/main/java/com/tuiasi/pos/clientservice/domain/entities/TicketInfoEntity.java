@@ -14,11 +14,9 @@ public class TicketInfoEntity {
 
     private String code;
 
-    //  pentru bilete la eveniment
     private String eventName;
     private String eventLocation;
 
-    // pentru bilete la pachet
     private String packetName;
     private String packetLocation;
 

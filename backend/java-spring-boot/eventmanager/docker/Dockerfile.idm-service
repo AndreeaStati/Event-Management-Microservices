@@ -1,0 +1,23 @@
+FROM maven:3.9.9-eclipse-temurin-21 AS builder
+WORKDIR /build
+
+COPY pom.xml /build/pom.xml
+COPY idm_proto /build/idm_proto
+COPY idm_service /build/idm_service
+COPY event_service /build/event_service
+COPY client_service /build/client_service
+
+RUN mvn -q -pl idm_service -am clean package -DskipTests
+
+FROM eclipse-temurin:21-jre
+RUN groupadd -r app && useradd -r -g app -d /app -s /sbin/nologin app
+USER root
+RUN apt-get update && apt-get install -y iproute2 && rm -rf /var/lib/apt/lists/*
+USER app
+
+WORKDIR /app
+COPY --from=builder --chown=app:app /build/idm_service/target/idm_service-0.0.1-SNAPSHOT.jar /app/app.jar
+
+USER app
+EXPOSE 50051
+ENTRYPOINT ["sh", "-lc", "ss -lntp || true; java -jar /app/app.jar"]

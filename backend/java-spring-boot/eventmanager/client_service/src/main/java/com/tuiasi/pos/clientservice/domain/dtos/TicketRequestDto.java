@@ -15,6 +15,7 @@ public class TicketRequestDto {
             example = "3",
             nullable = true
     )
+    @JsonProperty("event_id")
     private Integer eventId;
 
     @Schema(
@@ -22,6 +23,7 @@ public class TicketRequestDto {
             example = "10",
             nullable = true
     )
+    @JsonProperty("packet_id")
     private Integer packetId;
 }
 

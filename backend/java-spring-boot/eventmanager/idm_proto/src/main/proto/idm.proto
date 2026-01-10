@@ -1,0 +1,45 @@
+syntax = "proto3";
+
+package auth;
+
+option java_package = "com.tuiasi.pos.idmproto.proto";
+option java_outer_classname = "AuthServiceProto";
+option java_multiple_files = true;
+
+service AuthService {
+  rpc Login(LoginRequest) returns (LoginResponse);
+  rpc ValidateToken(ValidateTokenRequest) returns (ValidateTokenResponse);
+  rpc Logout(LogoutRequest) returns (LogoutResponse);
+}
+
+message LoginRequest {
+  string email = 1;
+  string password = 2;
+}
+
+message LoginResponse {
+  string token = 1;
+  string message = 2;
+  bool success = 3;
+}
+
+message ValidateTokenRequest {
+  string token = 1;
+}
+
+message ValidateTokenResponse {
+  bool valid = 1;
+  bool expired = 2;
+  int64 userId = 3;
+  string role = 4;
+  string message = 5;
+}
+
+message LogoutRequest {
+  string token = 1;
+}
+
+message LogoutResponse {
+  bool success = 1;
+  string message = 2;
+}

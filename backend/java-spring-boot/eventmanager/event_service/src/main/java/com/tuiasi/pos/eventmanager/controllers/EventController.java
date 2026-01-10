@@ -111,7 +111,7 @@ public class EventController {
     })
     @GetMapping(path = "events/{eventId}")
     public ResponseEntity<ApiResult<EntityModel<EventDto>>> getEvent(
-            @PathVariable Integer eventId) {
+            @PathVariable("eventId") Integer eventId) {
 
         Optional<EventDto> foundEvent = eventService.findById(eventId);
 
@@ -178,7 +178,7 @@ public class EventController {
     @DeleteMapping(path = "/events/{eventId}")
     public ResponseEntity<ApiResult<EntityModel<EventDto>>> deleteEvent(
             @Parameter(description = "ID of the event to be deleted", required = true)
-            @PathVariable Integer eventId)
+            @PathVariable("eventId") Integer eventId)
     {
         Optional<EventDto> foundEvent = eventService.findById(eventId);
 
@@ -233,7 +233,7 @@ public class EventController {
     @GetMapping(path = "/events/{eventId}/event-packets")
     public ResponseEntity<ApiResult<CollectionModel<EntityModel<EventPacketDto>>>> getEventPacketsForEvent(
             @Parameter(description = "ID of the event for which packets are retrieved", required = true)
-            @PathVariable Integer eventId)
+            @PathVariable("eventId") Integer eventId)
     {
 
         // Verificare dacă evenimentul exista
@@ -274,7 +274,7 @@ public class EventController {
     @PostMapping(path = "/events/{eventId}/event-packets")
     public ResponseEntity<Object> addPacketToEvent(
             @Parameter(description = "ID of the event", required = true)
-            @PathVariable Integer eventId,
+            @PathVariable("eventId") Integer eventId,
 
             @io.swagger.v3.oas.annotations.parameters.RequestBody(
                     description = "Event-Packet association payload", required = true
@@ -345,7 +345,7 @@ public class EventController {
     @GetMapping("/events/{eventId}/tickets")
     public ResponseEntity<ApiResult<CollectionModel<EntityModel<TicketDto>>>> getTicketsForEvent(
             @Parameter(description = "ID of the event for which tickets are retrieved", required = true)
-            @PathVariable Integer eventId)
+            @PathVariable("eventId") Integer eventId)
     {
 
         // validare: evenimentul exista
@@ -386,7 +386,7 @@ public class EventController {
     @GetMapping(path = "/events/{eventId}/tickets/{code}")
     public ResponseEntity<ApiResult<EntityModel<TicketDto>>> getTicketForEvent(
             @Parameter(description = "ID of the event that owns the ticket", required = true)
-            @PathVariable Integer eventId,
+            @PathVariable("eventId") Integer eventId,
 
             @Parameter(description = "Unique ticket code", required = true)
             @PathVariable String code)

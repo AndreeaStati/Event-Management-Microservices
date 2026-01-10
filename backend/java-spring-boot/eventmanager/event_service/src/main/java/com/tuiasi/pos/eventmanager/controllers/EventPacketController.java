@@ -78,7 +78,7 @@ public class EventPacketController {
     @GetMapping(path = "/event-packets")
     public ResponseEntity<ApiResult<CollectionModel<EntityModel<EventPacketDto>>>> getAllEventPackets(
             @Parameter(description = "Page number (0-based)", example = "0")
-            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(name="page", defaultValue = "0") int page,
 
             @Parameter(description = "Number of items per page", example = "10")
             @RequestParam(name = "items_per_page", defaultValue = "10") int size
@@ -132,10 +132,10 @@ public class EventPacketController {
     @GetMapping("/event-packets/{packetId}/{eventId}")
     public ResponseEntity<ApiResult<EntityModel<EventPacketDto>>> getEventPacket(
             @Parameter(description = "Packet ID", required = true)
-            @PathVariable Integer packetId,
+            @PathVariable("packetId") Integer packetId,
 
             @Parameter(description = "Event ID", required = true)
-            @PathVariable Integer eventId) {
+            @PathVariable("eventId") Integer eventId) {
 
         Optional<EventPacketDto> found = eventPacketService.findByPacketIdAndEventId(packetId, eventId);
 
@@ -244,10 +244,10 @@ public class EventPacketController {
     @DeleteMapping("/event-packets/{packetId}/{eventId}")
     public ResponseEntity<ApiResult<EntityModel<EventPacketDto>>> deleteEventPacket(
             @Parameter(description = "Packet ID", required = true)
-            @PathVariable Integer packetId,
+            @PathVariable("packetId") Integer packetId,
 
             @Parameter(description = "Event ID", required = true)
-            @PathVariable Integer eventId) {
+            @PathVariable("eventId") Integer eventId) {
 
         Optional<EventPacketDto> found = eventPacketService.findByPacketIdAndEventId(packetId, eventId);
 
@@ -288,7 +288,7 @@ public class EventPacketController {
     @GetMapping(path="/event-packets/{packetId}/events")
     public ResponseEntity<ApiResult<CollectionModel<EntityModel<EventPacketDto>>>> getPacketEvents(
             @Parameter(description = "Packet ID", required = true)
-            @PathVariable Integer packetId) {
+            @PathVariable("packetId") Integer packetId) {
 
         Optional<PacketDto> packet = packetService.findById(packetId);
 
@@ -321,10 +321,10 @@ public class EventPacketController {
     @GetMapping(path = "/event-packets/{packetId}/tickets/{code}")
     public ResponseEntity<ApiResult<EntityModel<TicketDto>>> getTicketForPacket(
             @Parameter(description = "Packet ID", required = true)
-            @PathVariable Integer packetId,
+            @PathVariable("packetId") Integer packetId,
 
             @Parameter(description = "Unique ticket code", required = true)
-            @PathVariable String code) {
+            @PathVariable("code") String code) {
 
         Optional<PacketDto> packet = packetService.findById(packetId);
         if (packet.isEmpty()) {

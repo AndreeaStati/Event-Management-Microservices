@@ -1,217 +1,126 @@
 <?xml version="1.0" encoding="UTF-8"?>
-
-<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
 
     <modelVersion>4.0.0</modelVersion>
 
     <parent>
-
-        <groupId>org.springframework.boot</groupId>
-
-        <artifactId>spring-boot-starter-parent</artifactId>
-
-        <version>4.0.0</version>
-
-        <relativePath/> <!-- lookup parent from repository -->
-
+        <groupId>com.tuiasi.pos</groupId>
+        <artifactId>eventmanager</artifactId>
+        <version>0.0.1-SNAPSHOT</version>
     </parent>
 
-    <groupId>com.tuiasi.pos</groupId>
-
     <artifactId>idm_service</artifactId>
-
-    <version>0.0.1-SNAPSHOT</version>
-
     <name>idm_service</name>
 
-    <description>idm_service</description>
-
-    <url/>
-
-    <licenses>
-
-        <license/>
-
-    </licenses>
-
-    <developers>
-
-        <developer/>
-
-    </developers>
-
-    <scm>
-
-        <connection/>
-
-        <developerConnection/>
-
-        <tag/>
-
-        <url/>
-
-    </scm>
-
-    <properties>
-
-        <java.version>21</java.version>
-
-        <grpc.version>1.77.0</grpc.version>
-
-        <protobuf-java.version>4.33.1</protobuf-java.version>
-
-        <spring-grpc.version>1.0.0</spring-grpc.version>
-
-    </properties>
-
-
     <dependencies>
-
+        <!-- modul proto -->
         <dependency>
+            <groupId>com.tuiasi.pos</groupId>
+            <artifactId>idm_proto</artifactId>
+            <version>${project.version}</version>
+        </dependency>
 
+        <!-- Spring Boot -->
+        <dependency>
             <groupId>org.springframework.boot</groupId>
-
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-jpa</artifactId>
-
         </dependency>
 
+        <!-- DB -->
         <dependency>
-
-            <groupId>io.grpc</groupId>
-
-            <artifactId>grpc-services</artifactId>
-
-        </dependency>
-
-        <dependency>
-
-            <groupId>org.springframework.grpc</groupId>
-
-            <artifactId>spring-grpc-spring-boot-starter</artifactId>
-
-        </dependency>
-
-
-        <dependency>
-
             <groupId>org.mariadb.jdbc</groupId>
-
             <artifactId>mariadb-java-client</artifactId>
-
             <scope>runtime</scope>
+        </dependency>
 
+        <!-- Lombok -->
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <optional>true</optional>
         </dependency>
 
         <dependency>
+            <groupId>io.grpc</groupId>
+            <artifactId>grpc-netty-shaded</artifactId>
+        </dependency>
 
+        <dependency>
+            <groupId>io.grpc</groupId>
+            <artifactId>grpc-stub</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>io.grpc</groupId>
+            <artifactId>grpc-protobuf</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>net.devh</groupId>
+            <artifactId>grpc-server-spring-boot-starter</artifactId>
+            <version>${grpc.spring.boot.starter.version}</version>
+        </dependency>
+
+        <!-- Tests -->
+        <dependency>
             <groupId>org.springframework.boot</groupId>
-
-            <artifactId>spring-boot-starter-data-jpa-test</artifactId>
-
+            <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
-
         </dependency>
 
         <dependency>
-
-            <groupId>org.springframework.grpc</groupId>
-
-            <artifactId>spring-grpc-test</artifactId>
-
-            <scope>test</scope>
-
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
         </dependency>
+
+
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-api</artifactId>
+            <version>0.11.5</version>
+        </dependency>
+
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-impl</artifactId>
+            <version>0.11.5</version>
+            <scope>runtime</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>io.jsonwebtoken</groupId>
+            <artifactId>jjwt-jackson</artifactId>
+            <version>0.11.5</version>
+            <scope>runtime</scope>
+        </dependency>
+
 
     </dependencies>
 
-
-    <dependencyManagement>
-
-        <dependencies>
-
-            <dependency>
-
-                <groupId>org.springframework.grpc</groupId>
-
-                <artifactId>spring-grpc-dependencies</artifactId>
-
-                <version>${spring-grpc.version}</version>
-
-                <type>pom</type>
-
-                <scope>import</scope>
-
-            </dependency>
-
-        </dependencies>
-
-    </dependencyManagement>
-
-
     <build>
-
         <plugins>
-
             <plugin>
-
-                <groupId>io.github.ascopes</groupId>
-
-                <artifactId>protobuf-maven-plugin</artifactId>
-
-                <version>4.0.3</version>
-
-                <configuration>
-
-                    <protoc>${protobuf-java.version}</protoc>
-
-                    <binaryMavenPlugins>
-
-                        <binaryMavenPlugin>
-
-                            <groupId>io.grpc</groupId>
-
-                            <artifactId>protoc-gen-grpc-java</artifactId>
-
-                            <version>${grpc.version}</version>
-
-                            <options>@generated=omit</options>
-
-                        </binaryMavenPlugin>
-
-                    </binaryMavenPlugins>
-
-                </configuration>
-
-                <executions>
-
-                    <execution>
-
-                        <id>generate</id>
-
-                        <goals>
-
-                            <goal>generate</goal>
-
-                        </goals>
-
-                    </execution>
-
-                </executions>
-
-            </plugin>
-
-            <plugin>
-
                 <groupId>org.springframework.boot</groupId>
-
                 <artifactId>spring-boot-maven-plugin</artifactId>
-
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>repackage</goal>
+                        </goals>
+                    </execution>
+                </executions>
             </plugin>
-
         </plugins>
-
     </build>
 
-</project> 
+</project>

@@ -121,7 +121,7 @@ public class TicketController
     @PutMapping(path = "/tickets/{ticketCode}")
     public ResponseEntity<ApiResult<EntityModel<TicketDto>>> createTicket(
             @Parameter(description = "Unique ticket code", required = true)
-            @PathVariable String ticketCode,
+            @PathVariable("ticketCode") String ticketCode,
 
             @io.swagger.v3.oas.annotations.parameters.RequestBody(
                     description = "Ticket payload",

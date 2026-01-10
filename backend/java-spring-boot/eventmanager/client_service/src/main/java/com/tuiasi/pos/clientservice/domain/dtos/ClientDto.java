@@ -21,12 +21,15 @@ public class ClientDto {
     private String email;
 
     @Schema(description = "Client first name", example = "Ana")
+    @JsonProperty("first_name")
     private String firstName;
 
     @Schema(description = "Client last name", example = "Popescu")
+    @JsonProperty("last_name")
     private String lastName;
 
     @Schema(description = "Client social media links")
+    @JsonProperty("social_links")
     private Map<String, String> socialLinks;
 
     @Schema(description = "Tickets owned by the client")

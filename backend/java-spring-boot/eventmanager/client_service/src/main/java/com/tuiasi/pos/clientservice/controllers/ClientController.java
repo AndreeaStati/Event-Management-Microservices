@@ -60,7 +60,7 @@ public class ClientController {
     @GetMapping("/{id}")
     public ResponseEntity<ClientDto> getClientById(
             @Parameter(description = "Client ID", required = true)
-            @PathVariable String id) {
+            @PathVariable("id") String id) {
         return clientService.findClientById(id)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
@@ -74,7 +74,7 @@ public class ClientController {
 
     @PutMapping("/{id}")
     public ResponseEntity<ClientDto> updateClient(
-            @PathVariable String id,
+            @PathVariable("id") String id,
             @Valid @RequestBody ClientDto clientDto) {
         try {
             ClientDto updated = clientService.updateClient(id, clientDto);
@@ -85,7 +85,7 @@ public class ClientController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteClient(@PathVariable String id) {
+    public ResponseEntity<Void> deleteClient(@PathVariable("id") String id) {
         try {
             clientService.deleteByClientId(id);
             return ResponseEntity.noContent().build();

@@ -31,3 +31,21 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Logs / runtime junk ###
+*.log
+**/logs/
+**/errors.log
+
+### Env / secrets ###
+.env
+.env.*
+**/*.env
+
+### OS junk ###
+.DS_Store
+Thumbs.db
+
+### Project-specific generated stuff  ###
+backend/java-spring-boot/eventmanager/META-INF/
+

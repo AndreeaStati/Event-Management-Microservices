@@ -1,0 +1,99 @@
+services:
+  mariadb:
+    image: mariadb:11.1
+    container_name: mariadb
+    restart: unless-stopped
+    ports:
+      - "3307:3306"
+    environment:
+      MARIADB_ROOT_PASSWORD: root_eventmanager_2025
+      MARIADB_DATABASE: event_manager_db
+      MARIADB_USER: event_manager_user
+      MARIADB_PASSWORD: event_manager_pass
+    volumes:
+      - mariadb_data:/var/lib/mysql
+      - ../database/creare-tabele.sql:/docker-entrypoint-initdb.d/1-creare-tabele.sql:ro
+      - ../database/inserare-tabele.sql:/docker-entrypoint-initdb.d/2-inserare-tabele.sql:ro
+
+  mariadb-idm:
+    image: mariadb:11.1
+    container_name: mariadb-idm
+    restart: unless-stopped
+    ports:
+      - "3308:3306"
+    environment:
+      MARIADB_ROOT_PASSWORD: root_idm_2025
+      MARIADB_DATABASE: users_db
+      MARIADB_USER: idm_user
+      MARIADB_PASSWORD: idm_pass
+    volumes:
+      - idm_db_data:/var/lib/mysql
+      - ../database/creare-db-users.sql:/docker-entrypoint-initdb.d/1-creare-db-users.sql:ro
+
+  mongodb:
+    image: mongo:7
+    container_name: mongodb
+    restart: always
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: mongo_admin
+      MONGO_INITDB_ROOT_PASSWORD: mongo_admin_pass2025
+    volumes:
+      - mongo_data:/data/db
+
+  springboot-idm-service:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.idm-service
+    container_name: idm-service
+    restart: "no"
+    ports:
+      - "8003:50051"
+    depends_on:
+      - mariadb-idm
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mariadb://mariadb-idm:3306/users_db
+      SPRING_DATASOURCE_USERNAME: idm_user
+      SPRING_DATASOURCE_PASSWORD: idm_pass
+      GRPC_SERVER_PORT: "50051"
+      JWT_SECRET: your-256-bit-secret-key-here-minimum-32-characters
+
+  springboot-event-service:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.event-service
+    container_name: event-service
+    restart: always
+    ports:
+      - "8001:8001"
+    depends_on:
+      - mariadb
+      - springboot-idm-service
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mariadb://mariadb:3306/event_manager_db
+      SPRING_DATASOURCE_USERNAME: event_manager_user
+      SPRING_DATASOURCE_PASSWORD: event_manager_pass
+      JWT_SECRET: your-256-bit-secret-key-here-minimum-32-characters
+
+  springboot-client-service:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.client-service
+    container_name: client-service
+    restart: always
+    ports:
+      - "8002:8002"
+    depends_on:
+      - mongodb
+      - springboot-event-service
+      - springboot-idm-service
+    environment:
+      SPRING_DATA_MONGODB_URI: mongodb://mongo_admin:mongo_admin_pass2025@mongodb:27017/client_service_db?authSource=admin
+      EVENT_SERVICE_URL: http://springboot-event-service:8001/api/event-manager
+
+volumes:
+  mariadb_data:
+  idm_db_data:
+  mongo_data:
+

@@ -30,8 +30,8 @@ public class ClientEntity {
     private String firstName;
     private boolean isFirstNamePublic = true;
 
-    private Map<String, String> socialLinks = new HashMap<>(); // platforma - link
-    private Map<String, Boolean> socialLinksPublic = new HashMap<>(); // pt fiecare platforma flag
+    private Map<String, String> socialLinks = new HashMap<>();
+    private Map<String, Boolean> socialLinksPublic = new HashMap<>();
 
     private List<TicketInfoEntity> tickets = new ArrayList<>();
 }
