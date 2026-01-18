@@ -1,0 +1,254 @@
+.(~/Documents/sem1/POS/activitate-laborator-proiect-2025-2026-AndreeaStati)
+├── backend
+│   └── java-spring-boot
+│       └── eventmanager
+│           ├── backend
+│           │   ├── client_service
+│           │   │   ├── .mvn
+│           │   │   │   └── wrapper
+│           │   │   │       └── maven-wrapper.properties
+│           │   │   ├── mvnw
+│           │   │   ├── mvnw.cmd
+│           │   │   ├── pom.xml
+│           │   │   ├── src
+│           │   │   │   ├── main
+│           │   │   │   │   ├── java
+│           │   │   │   │   │   └── com
+│           │   │   │   │   └── resources
+│           │   │   │   │       ├── application.properties
+│           │   │   │   │       ├── static
+│           │   │   │   │       └── templates
+│           │   │   │   └── test
+│           │   │   │       ├── java
+│           │   │   │       │   └── com
+│           │   │   │       └── resources
+│           │   │   │           └── application.properties
+│           │   │   └── target
+│           │   │       ├── classes
+│           │   │       │   ├── application.properties
+│           │   │       │   └── com
+│           │   │       │       └── tuiasi
+│           │   │       ├── client_service-0.0.1-SNAPSHOT.jar
+│           │   │       ├── client_service-0.0.1-SNAPSHOT.jar.original
+│           │   │       ├── generated-sources
+│           │   │       │   └── annotations
+│           │   │       ├── generated-test-sources
+│           │   │       │   └── test-annotations
+│           │   │       ├── maven-archiver
+│           │   │       │   └── pom.properties
+│           │   │       ├── maven-status
+│           │   │       │   └── maven-compiler-plugin
+│           │   │       │       ├── compile
+│           │   │       │       └── testCompile
+│           │   │       └── test-classes
+│           │   │           └── application.properties
+│           │   ├── database
+│           │   │   ├── creare-db-users.sql
+│           │   │   ├── creare-tabele.sql
+│           │   │   └── inserare-tabele.sql
+│           │   ├── docker
+│           │   │   ├── docker-compose.yml
+│           │   │   ├── Dockerfile.client-service
+│           │   │   ├── Dockerfile.event-service
+│           │   │   └── Dockerfile.idm-service
+│           │   ├── event_service
+│           │   │   ├── eventmanager.iml
+│           │   │   ├── .mvn
+│           │   │   │   └── wrapper
+│           │   │   │       └── maven-wrapper.properties
+│           │   │   ├── mvnw
+│           │   │   ├── mvnw.cmd
+│           │   │   ├── pom.xml
+│           │   │   ├── src
+│           │   │   │   ├── main
+│           │   │   │   │   ├── java
+│           │   │   │   │   │   └── com
+│           │   │   │   │   └── resources
+│           │   │   │   │       ├── application.properties
+│           │   │   │   │       ├── static
+│           │   │   │   │       └── templates
+│           │   │   │   └── test
+│           │   │   │       ├── java
+│           │   │   │       │   └── com
+│           │   │   │       └── resources
+│           │   │   │           └── application.properties
+│           │   │   └── target
+│           │   │       ├── classes
+│           │   │       │   ├── application.properties
+│           │   │       │   └── com
+│           │   │       │       └── tuiasi
+│           │   │       ├── event_service-0.0.1-SNAPSHOT.jar
+│           │   │       ├── event_service-0.0.1-SNAPSHOT.jar.original
+│           │   │       ├── generated-sources
+│           │   │       │   └── annotations
+│           │   │       ├── generated-test-sources
+│           │   │       │   └── test-annotations
+│           │   │       ├── maven-archiver
+│           │   │       │   └── pom.properties
+│           │   │       ├── maven-status
+│           │   │       │   └── maven-compiler-plugin
+│           │   │       │       ├── compile
+│           │   │       │       └── testCompile
+│           │   │       └── test-classes
+│           │   │           └── application.properties
+│           │   ├── .gitattributes
+│           │   ├── .gitignore
+│           │   ├── HELP.md
+│           │   ├── idm_proto
+│           │   │   ├── .gitattributes
+│           │   │   ├── .gitignore
+│           │   │   ├── HELP.md
+│           │   │   ├── .mvn
+│           │   │   │   └── wrapper
+│           │   │   │       └── maven-wrapper.properties
+│           │   │   ├── mvnw
+│           │   │   ├── mvnw.cmd
+│           │   │   ├── pom.xml
+│           │   │   ├── src
+│           │   │   │   └── main
+│           │   │   │       ├── proto
+│           │   │   │       │   └── idm.proto
+│           │   │   │       └── resources
+│           │   │   │           └── application.properties
+│           │   │   └── target
+│           │   │       ├── classes
+│           │   │       │   ├── application.properties
+│           │   │       │   ├── com
+│           │   │       │   │   └── tuiasi
+│           │   │       │   └── idm.proto
+│           │   │       ├── generated-sources
+│           │   │       │   ├── annotations
+│           │   │       │   └── protobuf
+│           │   │       │       ├── grpc-java
+│           │   │       │       └── java
+│           │   │       ├── idm_proto-0.0.1-SNAPSHOT.jar
+│           │   │       ├── maven-archiver
+│           │   │       │   └── pom.properties
+│           │   │       ├── maven-status
+│           │   │       │   └── maven-compiler-plugin
+│           │   │       │       └── compile
+│           │   │       ├── protoc-dependencies
+│           │   │       │   ├── a63ca7ba71310a7e9a68eee6593443c3
+│           │   │       │   │   └── google
+│           │   │       │   └── d1021a5f8cd3eb3a4126d26e1b83f79c
+│           │   │       │       └── google
+│           │   │       └── protoc-plugins
+│           │   │           ├── protoc-3.25.3-linux-x86_64.exe
+│           │   │           └── protoc-gen-grpc-java-1.64.0-linux-x86_64.exe
+│           │   ├── idm_service
+│           │   │   ├── .gitattributes
+│           │   │   ├── .gitignore
+│           │   │   ├── HELP.md
+│           │   │   ├── idm_service.iml
+│           │   │   ├── .mvn
+│           │   │   │   └── wrapper
+│           │   │   │       └── maven-wrapper.properties
+│           │   │   ├── mvnw
+│           │   │   ├── mvnw.cmd
+│           │   │   ├── pom.xml
+│           │   │   ├── src
+│           │   │   │   ├── main
+│           │   │   │   │   ├── java
+│           │   │   │   │   │   └── com
+│           │   │   │   │   └── resources
+│           │   │   │   │       └── application.properties
+│           │   │   │   └── test
+│           │   │   │       └── java
+│           │   │   │           └── com
+│           │   │   └── target
+│           │   │       ├── classes
+│           │   │       │   ├── application.properties
+│           │   │       │   └── com
+│           │   │       │       └── tuiasi
+│           │   │       ├── generated-sources
+│           │   │       │   └── annotations
+│           │   │       └── maven-status
+│           │   │           └── maven-compiler-plugin
+│           │   │               └── compile
+│           │   ├── .mvn
+│           │   │   └── wrapper
+│           │   │       └── maven-wrapper.properties
+│           │   ├── mvnw
+│           │   ├── mvnw.cmd
+│           │   ├── pom.xml
+│           │   └── src
+│           │       ├── main
+│           │       │   ├── java
+│           │       │   │   └── com
+│           │       │   │       └── tuiasi
+│           │       │   └── resources
+│           │       │       └── application.properties
+│           │       └── test
+│           │           └── java
+│           │               └── com
+│           │                   └── tuiasi
+│           ├── .gitattributes
+│           ├── .gitignore
+│           ├── HELP.md
+│           ├── .idea
+│           │   ├── compiler.xml
+│           │   ├── encodings.xml
+│           │   ├── .gitignore
+│           │   ├── jarRepositories.xml
+│           │   ├── misc.xml
+│           │   ├── modules.xml
+│           │   ├── sqldialects.xml
+│           │   ├── vcs.xml
+│           │   └── workspace.xml
+│           └── META-INF
+│               └── MANIFEST.MF
+├── documentation
+│   └── readme.md
+├── .git
+│   ├── branches
+│   ├── COMMIT_EDITMSG
+│   ├── config
+│   ├── description
+│   ├── HEAD
+│   ├── hooks
+│   │   ....
+│   ├── index
+│   ├── info
+│   │   └── exclude
+│   ├── logs
+│   │   ├── HEAD
+│   │   └── refs
+│   │       ├── heads
+│   │       │   ├── main
+│   │       │   └── proiect
+│   │       └── remotes
+│   │           └── origin
+│   │               ├── HEAD
+│   │               └── proiect
+│   ├── objects
+│   │   ├── 00
+│   │   │   ├── 0f6e3b1d1b121eca2b062eafb126cf89a6e8e7
+│   │   │   ├── 26e128bbdd131ee6972f884abced085b51e5b8
+│   │   │   ├── 49e79672bc25f15560bb7554b1d66d79adc125
+│   │   │   ├── 8032b50d8d71fd6894bd760bb726ef23b816f3
+│   │   │   └── d1c701b971fcc953b01384d699a7f30f42a550
+│   │   .....
+│   │   ├── fe
+│   │   │   ├── 1e5ec4ee9e450240edb7e34109b4fad495e71d
+│   │   │   ├── 3f3278e45752c2cc7147d49ebb17195e284fd6
+│   │   │   └── c9e1aebf1b0d1d18f1bd349e0d0b98f69d8396
+│   │   ├── info
+│   │   └── pack
+│   │       ├── pack-b41a9b9c6a7159cb8bf32206c1791f9f265da041.idx
+│   │       ├── pack-b41a9b9c6a7159cb8bf32206c1791f9f265da041.pack
+│   │       └── pack-b41a9b9c6a7159cb8bf32206c1791f9f265da041.rev
+│   ├── ORIG_HEAD
+│   ├── packed-refs
+│   └── refs
+│       ├── heads
+│       │   ├── main
+│       │   └── proiect
+│       ├── remotes
+│       │   └── origin
+│       │       ├── HEAD
+│       │       └── proiect
+│       └── tags
+├── README.md
+└── structura-proeict.txt
+
+378 directories, 889 files

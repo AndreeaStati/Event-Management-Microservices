@@ -1,0 +1,3393 @@
+package com.tuiasi.pos.clientservice.config.mappers;
+
+
+import org.modelmapper.ModelMapper;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+
+@Configuration
+public class MapperConfig {
+
+
+   @Bean
+   ModelMapper modelMapper() {
+       return new ModelMapper();
+   }
+}
+
+
+package com.tuiasi.pos.clientservice.config;
+
+
+import com.tuiasi.pos.clientservice.security.ServiceTokenProvider;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.web.client.RestTemplate;
+
+
+@Configuration
+public class RestClientConfig {
+
+
+   @Bean
+   public RestTemplate restTemplate(ServiceTokenProvider tokenProvider) {
+       RestTemplate rt = new RestTemplate();
+
+
+       rt.getInterceptors().add((request, body, execution) -> {
+           request.getHeaders().setBearerAuth(tokenProvider.getToken());
+           return execution.execute(request, body);
+       });
+
+
+       return rt;
+   }
+}
+
+
+package com.tuiasi.pos.clientservice.controllers;
+
+
+import com.tuiasi.pos.clientservice.domain.dtos.ClientDto;
+import com.tuiasi.pos.clientservice.domain.dtos.TicketInfoDto;
+import com.tuiasi.pos.clientservice.domain.dtos.TicketRequestDto;
+import com.tuiasi.pos.clientservice.domain.entities.TicketInfoEntity;
+import com.tuiasi.pos.clientservice.services.ClientService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+
+import java.util.List;
+import java.util.Map;
+
+
+import io.swagger.v3.oas.annotations.tags.Tag;
+
+
+
+
+@Tag(
+       name = "Clients",
+       description = "Operations for managing clients and their purchased tickets"
+)
+@RestController
+@RequestMapping("/api/clients")
+
+
+public class ClientController {
+
+
+   private final ClientService clientService;
+
+
+   public ClientController(ClientService clientService) {
+       this.clientService = clientService;
+   }
+
+
+   @Operation(
+           summary = "Create a new client",
+           description = "Creates a new client profile in the system"
+   )
+   @ApiResponses({
+           @ApiResponse(responseCode = "201", description = "Client created successfully"),
+           @ApiResponse(responseCode = "400", description = "Invalid request payload")
+   })
+   @PostMapping
+   public ResponseEntity<ClientDto> createClient(@Valid @RequestBody ClientDto clientDto) {
+       ClientDto created = clientService.createClient(clientDto);
+       return new ResponseEntity<>(created, HttpStatus.CREATED);
+   }
+
+
+   @Operation(
+           summary = "Get client by ID",
+           description = "Retrieves a client using its unique identifier"
+   )
+   @ApiResponses({
+           @ApiResponse(responseCode = "200", description = "Client retrieved successfully"),
+           @ApiResponse(responseCode = "404", description = "Client not found")
+   })
+   @GetMapping("/{id}")
+   public ResponseEntity<ClientDto> getClientById(
+           @Parameter(description = "Client ID", required = true)
+           @PathVariable("id") String id) {
+       return clientService.findClientById(id)
+               .map(ResponseEntity::ok)
+               .orElse(ResponseEntity.notFound().build());
+   }
+
+
+   @GetMapping
+   public ResponseEntity<List<ClientDto>> getAllClients() {
+       List<ClientDto> clients = clientService.findAllClients();
+       return ResponseEntity.ok(clients);
+   }
+
+
+   @PutMapping("/{id}")
+   public ResponseEntity<ClientDto> updateClient(
+           @PathVariable("id") String id,
+           @Valid @RequestBody ClientDto clientDto) {
+       try {
+           ClientDto updated = clientService.updateClient(id, clientDto);
+           return ResponseEntity.ok(updated);
+       } catch (RuntimeException e) {
+           return ResponseEntity.notFound().build();
+       }
+   }
+
+
+   @DeleteMapping("/{id}")
+   public ResponseEntity<Void> deleteClient(@PathVariable("id") String id) {
+       try {
+           clientService.deleteByClientId(id);
+           return ResponseEntity.noContent().build();
+       } catch (RuntimeException e) {
+           return ResponseEntity.notFound().build();
+       }
+   }
+
+
+   /* ---------------------------------------------------------------------------------- */
+
+
+   // achizitionare bilet pt un client
+   @Operation(
+           summary = "Purchase a ticket for a client",
+           description = """
+               Purchases a ticket for a client.
+               The ticket can be associated with either an event or a packet, but not both.
+               """
+   )
+   @ApiResponses({
+           @ApiResponse(responseCode = "201", description = "Ticket purchased successfully"),
+           @ApiResponse(responseCode = "422", description = "Invalid ticket request"),
+           @ApiResponse(responseCode = "400", description = "Business validation error")
+   })
+   @PostMapping("/{client_id}/tickets")
+   public ResponseEntity<?> purchaseTicket(
+           @Parameter(description = "Client ID", required = true)
+           @PathVariable("client_id") String clientId,
+
+
+           @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                   description = "Ticket purchase request",
+                   required = true
+           )
+           @RequestBody TicketRequestDto request) {
+       try {
+
+
+           TicketInfoDto ticket = clientService.purchaseTicket(clientId, request);
+           return ResponseEntity.status(HttpStatus.CREATED).body(ticket);
+       } catch (IllegalArgumentException e) {
+           return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
+                   .body(Map.of("error", e.getMessage()));
+       } catch (RuntimeException e) {
+           return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                   .body(Map.of("error", e.getMessage()));
+       }
+   }
+
+
+   // lista de bilete a unui client
+
+
+   @Operation(
+           summary = "Get client tickets",
+           description = "Retrieves all tickets purchased by a client"
+   )
+   @ApiResponses({
+           @ApiResponse(responseCode = "200", description = "Client tickets retrieved successfully"),
+           @ApiResponse(responseCode = "404", description = "Client not found")
+   })
+   @GetMapping("/{client_id}/tickets")
+   public ResponseEntity<?> getClientTickets(
+           @Parameter(description = "Client ID", required = true)
+           @PathVariable("client_id") String clientId) {
+       try {
+           List<TicketInfoDto> tickets = clientService.getClientTickets(clientId);
+           return ResponseEntity.ok(tickets);
+       } catch (RuntimeException e) {
+           return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                   .body(Map.of("error", e.getMessage()));
+       }
+   }
+
+
+
+
+}
+
+
+// În client-service - pentru răspunsul de la event-manager
+package com.tuiasi.pos.clientservice.domain.dtos;
+
+
+import lombok.*;
+
+
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+public class ApiResponse<T> {
+   private String message;
+   private T data;
+}
+
+package com.tuiasi.pos.clientservice.domain.dtos;
+
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.*;
+
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@Schema(description = "Client profile data")
+public class ClientDto {
+
+
+   @Schema(description = "Client unique identifier", example = "64f1a2c9a0b12345")
+   private String id;
+
+
+   @Schema(description = "Client email address", example = "user@email.com")
+   private String email;
+
+
+   @Schema(description = "Client first name", example = "Ana")
+   @JsonProperty("first_name")
+   private String firstName;
+
+
+   @Schema(description = "Client last name", example = "Popescu")
+   @JsonProperty("last_name")
+   private String lastName;
+
+
+   @Schema(description = "Client social media links")
+   @JsonProperty("social_links")
+   private Map<String, String> socialLinks;
+
+
+   @Schema(description = "Tickets owned by the client")
+   private List<TicketInfoDto> tickets;
+}
+
+
+package com.tuiasi.pos.clientservice.domain.dtos;
+
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+import lombok.*;
+
+
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class EventManagerTicketDto {
+   @JsonProperty("code")
+   private String ticketCode;
+
+
+   @JsonProperty("event_id")
+   private Integer eventId;
+
+
+   @JsonProperty("packet_id")
+   private Integer packetId;
+}
+
+
+package com.tuiasi.pos.clientservice.domain.dtos;
+
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import lombok.*;
+
+
+import java.util.List;
+
+
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+@JsonInclude(JsonInclude.Include.NON_NULL)
+
+
+public class TicketInfoDto {
+   private String code;
+
+
+   @JsonProperty("event_name")
+   private String eventName;
+
+
+   @JsonProperty("event_location")
+   private String eventLocation;
+
+
+   @JsonProperty("packet_name")
+   private String packetName;
+
+
+   @JsonProperty("packet_location")
+   private String packetLocation;
+
+
+   @JsonProperty("events_included_in_packet")
+   private List<EventSummaryDto> eventsIncludedInPacket;
+
+
+   @Data
+   @AllArgsConstructor
+   @NoArgsConstructor
+   public static class EventSummaryDto {
+       private String name;
+       private String location;
+   }
+}
+
+
+
+
+
+package com.tuiasi.pos.clientservice.domain.dtos;
+
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.*;
+
+
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@Schema(description = "Ticket purchase request")
+public class TicketRequestDto {
+
+
+   @Schema(
+           description = "Event ID (nullable if packet_id is set)",
+           example = "3",
+           nullable = true
+   )
+   @JsonProperty("event_id")
+   private Integer eventId;
+
+
+   @Schema(
+           description = "Packet ID (nullable if event_id is set)",
+           example = "10",
+           nullable = true
+   )
+   @JsonProperty("packet_id")
+   private Integer packetId;
+}
+
+
+
+
+
+package com.tuiasi.pos.clientservice.domain.entities;
+
+
+import org.springframework.data.annotation.Id;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+import org.bson.types.ObjectId;
+import org.springframework.data.mongodb.core.mapping.Document;
+
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+
+@NoArgsConstructor
+@AllArgsConstructor
+@Data
+@Document (collection = "clients")
+public class ClientEntity {
+
+
+   @Id
+   private ObjectId id;
+
+
+   private String email;
+
+
+   private String lastName;
+   private boolean isLastNamePublic = true;
+
+
+   private String firstName;
+   private boolean isFirstNamePublic = true;
+
+
+   private Map<String, String> socialLinks = new HashMap<>();
+   private Map<String, Boolean> socialLinksPublic = new HashMap<>();
+
+
+   private List<TicketInfoEntity> tickets = new ArrayList<>();
+}
+
+
+package com.tuiasi.pos.clientservice.domain.entities;
+
+
+import lombok.*;
+
+
+import java.util.List;
+import com.fasterxml.jackson.annotation.JsonInclude;
+
+
+@Data
+@AllArgsConstructor
+@NoArgsConstructor
+@Builder
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public class TicketInfoEntity {
+
+
+   private String code;
+
+
+   private String eventName;
+   private String eventLocation;
+
+
+   private String packetName;
+   private String packetLocation;
+
+
+   private List<EventSummary> eventsIncludedInPacket;
+
+
+   @Data
+   @AllArgsConstructor
+   @NoArgsConstructor
+   public static class EventSummary {
+       private String name;
+       private String location;
+   }
+}
+
+
+
+
+
+
+
+
+
+package com.tuiasi.pos.clientservice.grpc.client;
+
+
+import com.tuiasi.pos.idmproto.proto.*;
+import net.devh.boot.grpc.client.inject.GrpcClient;
+import org.springframework.stereotype.Component;
+
+
+@Component
+public class IdmGrpcClient {
+
+
+   private final AuthServiceGrpc.AuthServiceBlockingStub authStub;
+
+
+   public IdmGrpcClient(@GrpcClient("idm-service") AuthServiceGrpc.AuthServiceBlockingStub authStub) {
+       this.authStub = authStub;
+   }
+
+
+   public String login(String email, String password) {
+       LoginResponse res = authStub.login(LoginRequest.newBuilder()
+               .setEmail(email)
+               .setPassword(password)
+               .build());
+
+
+       if (!res.getSuccess() || res.getToken() == null || res.getToken().isBlank()) {
+           throw new RuntimeException("IDM login failed: " + res.getMessage());
+       }
+       return res.getToken();
+   }
+
+
+   public ValidateTokenResponse validateToken(String token) {
+       return authStub.validateToken(ValidateTokenRequest.newBuilder().setToken(token).build());
+   }
+
+
+   public LogoutResponse logout(String token) {
+       return authStub.logout(LogoutRequest.newBuilder().setToken(token).build());
+   }
+}
+
+
+
+
+
+
+package com.tuiasi.pos.clientservice.mappers.impl;
+
+
+import com.tuiasi.pos.clientservice.domain.dtos.ClientDto;
+import com.tuiasi.pos.clientservice.domain.entities.ClientEntity;
+import com.tuiasi.pos.clientservice.mappers.Mapper;
+import org.modelmapper.Converter;
+import org.modelmapper.ModelMapper;
+import org.springframework.stereotype.Component;
+
+
+
+
+@Component
+public class ClientMapper implements Mapper<ClientEntity, ClientDto> {
+
+
+   private final ModelMapper modelMapper;
+
+
+   public ClientMapper(ModelMapper modelMapper) {
+       this.modelMapper = modelMapper;
+       configureMappings();
+   }
+
+
+   private void configureMappings() {
+       Converter<ClientEntity, String> idConverter = ctx ->
+               ctx.getSource().getId() != null ? ctx.getSource().getId().toHexString() : null;
+
+
+       modelMapper.typeMap(ClientEntity.class, ClientDto.class).addMappings(mapper -> {
+           mapper.using(idConverter).map(src -> src, ClientDto::setId);
+       });
+   }
+
+
+   @Override
+   public ClientDto mapTo(ClientEntity clientEntity) {
+       if (clientEntity == null) return null;
+       return modelMapper.map(clientEntity, ClientDto.class);
+   }
+
+
+   @Override
+   public ClientEntity mapFrom(ClientDto clientDto) {
+       if (clientDto == null) return null;
+
+
+       ClientEntity entity = modelMapper.map(clientDto, ClientEntity.class);
+
+
+       if (clientDto.getId() != null && !clientDto.getId().isEmpty()) {
+           entity.setId(new org.bson.types.ObjectId(clientDto.getId()));
+       }
+
+
+       return entity;
+   }
+}
+
+
+
+package com.tuiasi.pos.clientservice.mappers.impl;
+
+
+import com.tuiasi.pos.clientservice.domain.dtos.TicketInfoDto;
+import com.tuiasi.pos.clientservice.domain.entities.TicketInfoEntity;
+import com.tuiasi.pos.clientservice.mappers.Mapper;
+import org.modelmapper.ModelMapper;
+import org.springframework.stereotype.Component;
+
+
+@Component
+public class TicketInfoMapper implements Mapper<TicketInfoEntity, TicketInfoDto> {
+
+
+   private final ModelMapper modelMapper;
+
+
+   public TicketInfoMapper(ModelMapper modelMapper) {
+       this.modelMapper = modelMapper;
+   }
+
+
+   @Override
+   public TicketInfoDto mapTo(TicketInfoEntity ticketInfoEntity) {
+       return modelMapper.map(ticketInfoEntity, TicketInfoDto.class);    }
+
+
+   @Override
+   public TicketInfoEntity mapFrom(TicketInfoDto ticketInfoDto) {
+       return modelMapper.map(ticketInfoDto, TicketInfoEntity.class);    }
+}
+
+
+package com.tuiasi.pos.clientservice.mappers;
+
+
+public interface Mapper<A, B> {
+   B mapTo(A a);
+   A mapFrom(B b);
+}
+
+
+package com.tuiasi.pos.clientservice.repositories;
+
+
+import com.tuiasi.pos.clientservice.domain.entities.ClientEntity;
+import org.springframework.data.mongodb.repository.MongoRepository;
+
+
+public interface ClientRepository extends MongoRepository<ClientEntity, String> {
+}
+
+package com.tuiasi.pos.clientservice.security;
+
+
+import com.tuiasi.pos.clientservice.grpc.client.IdmGrpcClient;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+
+@Component
+public class ServiceTokenProvider {
+
+
+   private final IdmGrpcClient idmGrpcClient;
+   private final String email;
+   private final String password;
+
+
+   private volatile String token;
+
+
+   public ServiceTokenProvider(IdmGrpcClient idmGrpcClient,
+                               @Value("${idm.service.email}") String email,
+                               @Value("${idm.service.password}") String password) {
+       this.idmGrpcClient = idmGrpcClient;
+       this.email = email;
+       this.password = password;
+   }
+
+
+   public String getToken() {
+       if (token == null || token.isBlank()) {
+           refreshToken();
+       }
+       return token;
+   }
+
+
+   public synchronized void refreshToken() {
+       token = idmGrpcClient.login(email, password);
+       if (token == null || token.isBlank()) {
+           throw new IllegalStateException("IDM login failed: token is null/blank");
+       }
+   }
+}
+
+
+
+package com.tuiasi.pos.clientservice.services.impl;
+
+
+import com.tuiasi.pos.clientservice.domain.dtos.ClientDto;
+import com.tuiasi.pos.clientservice.domain.dtos.EventManagerTicketDto;
+import com.tuiasi.pos.clientservice.domain.dtos.TicketInfoDto;
+import com.tuiasi.pos.clientservice.domain.dtos.TicketRequestDto;
+import com.tuiasi.pos.clientservice.domain.entities.ClientEntity;
+import com.tuiasi.pos.clientservice.domain.entities.TicketInfoEntity;
+import com.tuiasi.pos.clientservice.mappers.Mapper;
+import com.tuiasi.pos.clientservice.mappers.impl.ClientMapper;
+import com.tuiasi.pos.clientservice.repositories.ClientRepository;
+import com.tuiasi.pos.clientservice.services.ClientService;
+import com.tuiasi.pos.clientservice.services.EventManagerService;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+
+
+import java.util.*;
+import java.util.stream.Collectors;
+
+
+@Service
+@Slf4j
+public class ClientServiceImpl implements ClientService {
+
+
+   private final ClientRepository clientRepository;
+   private final EventManagerService eventManagerService;
+
+
+   private final ClientMapper clientMapper;
+   private final Mapper<TicketInfoEntity, TicketInfoDto> ticketInfoMapper;
+
+
+
+
+   public ClientServiceImpl(ClientRepository clientRepository, ClientMapper clientMapper, Mapper<TicketInfoEntity, TicketInfoDto> ticketInfoMapper, EventManagerService eventManagerService) {
+       this.clientRepository = clientRepository;
+       this.clientMapper = clientMapper;
+       this.ticketInfoMapper = ticketInfoMapper;
+       this.eventManagerService = eventManagerService;
+   }
+
+
+   @Override
+   public ClientDto createClient(ClientDto clientDto) {
+       ClientEntity entity = clientMapper.mapFrom(clientDto);
+       ClientEntity saved = clientRepository.save(entity);
+       return applyPrivacyRules(saved);
+   }
+
+
+   @Override
+   public Optional<ClientDto> findClientById(String clientId) {
+       return clientRepository.findById(clientId)
+               .map(this::applyPrivacyRules);
+   }
+
+
+   @Override
+   public List<ClientDto> findAllClients() {
+       return clientRepository.findAll()
+               .stream()
+               .map(this::applyPrivacyRules)
+               .collect(Collectors.toList());
+   }
+
+
+   @Override
+   public ClientDto updateClient(String clientId, ClientDto clientDto) {
+       return clientRepository.findById(clientId)
+               .map(existing -> {
+                   if (clientDto.getEmail() != null) {
+                       existing.setEmail(clientDto.getEmail());
+                   }
+                   if (clientDto.getFirstName() != null) {
+                       existing.setFirstName(clientDto.getFirstName());
+                   }
+                   if (clientDto.getLastName() != null) {
+                       existing.setLastName(clientDto.getLastName());
+                   }
+                   if (clientDto.getSocialLinks() != null) {
+                       existing.setSocialLinks(clientDto.getSocialLinks());
+                   }
+
+
+                   ClientEntity saved = clientRepository.save(existing);
+                   return applyPrivacyRules(saved);
+               })
+               .orElseThrow(() -> new RuntimeException("Client not found with id: " + clientId));
+   }
+
+
+   @Override
+   public void deleteByClientId(String clientId) {
+       if (!clientRepository.existsById(clientId)) {
+           throw new RuntimeException("Client not found with id: " + clientId);
+       }
+       clientRepository.deleteById(clientId);
+   }
+
+
+   private ClientDto applyPrivacyRules(ClientEntity entity) {
+       ClientDto dto = clientMapper.mapTo(entity);
+
+
+       if (!entity.isLastNamePublic()) {
+           dto.setLastName(null);
+       }
+       if (!entity.isFirstNamePublic()) {
+           dto.setFirstName(null);
+       }
+
+
+       if (entity.getSocialLinks() != null && entity.getSocialLinksPublic() != null) {
+           Map<String, String> filteredLinks = entity.getSocialLinks().entrySet().stream()
+                   .filter(e -> Boolean.TRUE.equals(entity.getSocialLinksPublic().get(e.getKey())))
+                   .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+           dto.setSocialLinks(filteredLinks);
+       }
+
+
+       return dto;
+   }
+
+
+/* -----------------------------------------------------------------------*/
+
+
+   @Override
+   public TicketInfoDto purchaseTicket(String clientId, TicketRequestDto request) {
+
+
+       // validare client
+       ClientEntity client = clientRepository.findById(clientId)
+               .orElseThrow(() -> new RuntimeException("Client not found with id: " + clientId));
+
+
+       // validare evnt id / packet id
+       if ((request.getEventId() == null && request.getPacketId() == null) ||
+               (request.getEventId() != null && request.getPacketId() != null)) {
+           throw new IllegalArgumentException("Must specify either eventId or packetId, but not both");
+       }
+
+
+       // generare cod bilet
+       String ticketCode = generateTicketCode();
+       log.info("Generated ticket code: {} for client: {}", ticketCode, clientId);
+
+
+       // creare bilet in event manager service
+       try {
+           EventManagerTicketDto createdTicket = eventManagerService.createTicketInEventManager(
+                   ticketCode,
+                   request.getEventId(),
+                   request.getPacketId()
+           );
+
+
+           //  detalii complete despre bilet
+           TicketInfoEntity ticketInfo = eventManagerService.getTicketDetails(ticketCode)
+                   .orElseGet(() -> TicketInfoEntity.builder()
+                           .code(ticketCode)
+                           .build());
+
+
+           // adaugare bilet in lista de bilete
+           if (client.getTickets() == null) {
+               client.setTickets(new ArrayList<>());
+           }
+           client.getTickets().add(ticketInfo);
+
+
+           // salvare client actualizat
+           clientRepository.save(client);
+
+
+           log.info("Ticket {} successfully purchased by client {}", ticketCode, clientId);
+           return ticketInfoMapper.mapTo(ticketInfo);
+
+
+       } catch (Exception e) {
+           log.error("Error purchasing ticket for client {}: {}", clientId, e.getMessage());
+           throw new RuntimeException("Failed to purchase ticket: " + e.getMessage());
+       }    }
+
+
+   @Override
+   public List<TicketInfoDto> getClientTickets(String clientId) {
+
+
+       ClientEntity client = clientRepository.findById(clientId)
+               .orElseThrow(() -> new RuntimeException("Client not found with id: " + clientId));
+
+
+       if (client.getTickets() == null || client.getTickets().isEmpty()) {
+           return new ArrayList<>();
+       }
+
+
+       // validare bilete si obtinere detalii actualizate
+       return client.getTickets().stream()
+               .map(ticket -> eventManagerService.getTicketDetails(ticket.getCode()).orElse(ticket)) // entity
+               .map(ticketInfoMapper::mapTo) // DTO
+               .toList();
+   }
+
+
+   private String generateTicketCode() {
+       return "B-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+   }
+}
+
+
+package com.tuiasi.pos.clientservice.services.impl;
+
+
+import com.tuiasi.pos.clientservice.domain.dtos.ApiResponse;
+import com.tuiasi.pos.clientservice.domain.dtos.EventManagerTicketDto;
+import com.tuiasi.pos.clientservice.domain.entities.TicketInfoEntity;
+import com.tuiasi.pos.clientservice.security.ServiceTokenProvider;
+import com.tuiasi.pos.clientservice.services.EventManagerService;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.hateoas.EntityModel;
+import org.springframework.http.*;
+import org.springframework.stereotype.Service;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestTemplate;
+
+
+import java.util.*;
+
+
+@Service
+@Slf4j
+public class EventManagerServiceImpl implements EventManagerService {
+
+
+   private final RestTemplate restTemplate;
+   private final String eventManagerBaseUrl;
+   private final ServiceTokenProvider tokenProvider;
+
+
+   public EventManagerServiceImpl(RestTemplate restTemplate,
+                                  @Value("${event.service.url}") String eventManagerBaseUrl,
+                                  ServiceTokenProvider tokenProvider) {
+       this.restTemplate = restTemplate;
+       this.eventManagerBaseUrl = eventManagerBaseUrl;
+       this.tokenProvider = tokenProvider;
+   }
+
+
+   @Override
+   public EventManagerTicketDto createTicketInEventManager(String ticketCode, Integer eventId, Integer packetId) {
+       String url = eventManagerBaseUrl + "/tickets/" + ticketCode;
+
+
+       EventManagerTicketDto requestBody = EventManagerTicketDto.builder()
+               .ticketCode(ticketCode)
+               .eventId(eventId)
+               .packetId(packetId)
+               .build();
+
+
+       HttpHeaders headers = new HttpHeaders();
+       headers.setContentType(MediaType.APPLICATION_JSON);
+       HttpEntity<EventManagerTicketDto> request = new HttpEntity<>(requestBody, headers);
+
+
+       try {
+           return doCreateTicket(url, request);
+
+
+       } catch (HttpClientErrorException.Unauthorized e) {
+           tokenProvider.refreshToken();         // token nou
+           return doCreateTicket(url, request);  // retry (interceptor pune tokenul nou)
+
+
+       } catch (HttpClientErrorException e) {
+           log.error("Event Manager error: status={}, body={}", e.getStatusCode(), e.getResponseBodyAsString());
+           throw new RuntimeException("Event Manager error: " + e.getResponseBodyAsString());
+       }
+   }
+
+
+   private EventManagerTicketDto doCreateTicket(String url, HttpEntity<EventManagerTicketDto> request) {
+       ResponseEntity<ApiResponse<EntityModel<EventManagerTicketDto>>> response =
+               restTemplate.exchange(url, HttpMethod.PUT, request, new ParameterizedTypeReference<>() {});
+
+
+       var body = response.getBody();
+       if (response.getStatusCode().is2xxSuccessful()
+               && body != null && body.getData() != null && body.getData().getContent() != null) {
+           return body.getData().getContent();
+       }
+       throw new RuntimeException("Failed to create ticket in Event Manager");
+   }
+
+
+   @Override
+   public boolean validateTicket(String ticketCode) {
+       String url = eventManagerBaseUrl + "/tickets/" + ticketCode;
+
+
+       try {
+           restTemplate.exchange(url, HttpMethod.GET, HttpEntity.EMPTY,
+                   new ParameterizedTypeReference<ApiResponse<EntityModel<EventManagerTicketDto>>>() {});
+           return true;
+
+
+       } catch (HttpClientErrorException.Unauthorized e) {
+           tokenProvider.refreshToken();
+           try {
+               restTemplate.exchange(url, HttpMethod.GET, HttpEntity.EMPTY,
+                       new ParameterizedTypeReference<ApiResponse<EntityModel<EventManagerTicketDto>>>() {});
+               return true;
+           } catch (HttpClientErrorException.NotFound nf) {
+               return false;
+           }
+
+
+       } catch (HttpClientErrorException.NotFound e) {
+           return false;
+       }
+   }
+
+
+   @Override
+   public Optional<TicketInfoEntity> getTicketDetails(String ticketCode) {
+       String url = eventManagerBaseUrl + "/tickets/" + ticketCode;
+
+
+       try {
+           ResponseEntity<ApiResponse<EntityModel<EventManagerTicketDto>>> response =
+                   restTemplate.exchange(url, HttpMethod.GET, HttpEntity.EMPTY,
+                           new ParameterizedTypeReference<ApiResponse<EntityModel<EventManagerTicketDto>>>() {});
+
+
+           return buildTicketInfo(ticketCode, response);
+
+
+       } catch (HttpClientErrorException.Unauthorized e) {
+           tokenProvider.refreshToken();
+           ResponseEntity<ApiResponse<EntityModel<EventManagerTicketDto>>> response =
+                   restTemplate.exchange(url, HttpMethod.GET, HttpEntity.EMPTY,
+                           new ParameterizedTypeReference<ApiResponse<EntityModel<EventManagerTicketDto>>>() {});
+           return buildTicketInfo(ticketCode, response);
+
+
+       } catch (HttpClientErrorException e) {
+           log.error("Error getting ticket details for {}: {}", ticketCode, e.getMessage());
+           return Optional.empty();
+       }
+   }
+
+
+   private Optional<TicketInfoEntity> buildTicketInfo(
+           String ticketCode,
+           ResponseEntity<ApiResponse<EntityModel<EventManagerTicketDto>>> response
+   ) {
+       if (!response.getStatusCode().is2xxSuccessful() || response.getBody() == null) return Optional.empty();
+
+
+       EntityModel<EventManagerTicketDto> entityModel = response.getBody().getData();
+       if (entityModel == null || entityModel.getContent() == null) return Optional.empty();
+
+
+       EventManagerTicketDto ticket = entityModel.getContent();
+
+
+       log.info("Processing ticket details for code: {}, eventId: {}, packetId: {}",
+               ticketCode, ticket.getEventId(), ticket.getPacketId());
+
+
+       TicketInfoEntity.TicketInfoEntityBuilder builder = TicketInfoEntity.builder()
+               .code(ticket.getTicketCode());
+
+
+       if (ticket.getEventId() != null) {
+           Map<String, Object> eventDetails = getEventDetails(ticket.getEventId());
+           if (eventDetails != null) {
+               builder.eventName((String) eventDetails.get("name"));
+               builder.eventLocation((String) eventDetails.get("location"));
+               builder.packetName(null);
+               builder.packetLocation(null);
+               builder.eventsIncludedInPacket(null);
+           }
+       }
+
+
+       if (ticket.getPacketId() != null) {
+           Map<String, Object> packetDetails = getPacketDetails(ticket.getPacketId());
+           if (packetDetails != null) {
+               builder.packetName((String) packetDetails.get("name"));
+               builder.packetLocation((String) packetDetails.get("location"));
+           }
+
+
+           builder.eventName(null);
+           builder.eventLocation(null);
+
+
+           List<TicketInfoEntity.EventSummary> summaryList = new ArrayList<>();
+           for (Integer id : getEventIdsInPacket(ticket.getPacketId())) {
+               Map<String, Object> ev = getEventDetails(id);
+               if (ev != null) {
+                   summaryList.add(new TicketInfoEntity.EventSummary(
+                           (String) ev.get("name"),
+                           (String) ev.get("location")
+                   ));
+               }
+           }
+           builder.eventsIncludedInPacket(summaryList);
+       }
+
+
+       return Optional.of(builder.build());
+   }
+
+
+   private Map<String, Object> getEventDetails(Integer eventId) {
+       String url = eventManagerBaseUrl + "/events/" + eventId;
+
+
+       try {
+           ResponseEntity<Map> response = restTemplate.exchange(url, HttpMethod.GET, HttpEntity.EMPTY, Map.class);
+           return extractDataMap(response);
+
+
+       } catch (HttpClientErrorException.Unauthorized e) {
+           tokenProvider.refreshToken();
+           ResponseEntity<Map> response = restTemplate.exchange(url, HttpMethod.GET, HttpEntity.EMPTY, Map.class);
+           return extractDataMap(response);
+
+
+       } catch (Exception e) {
+           log.error("Error fetching event details: {}", e.getMessage());
+           return null;
+       }
+   }
+
+
+   private Map<String, Object> getPacketDetails(Integer packetId) {
+       String url = eventManagerBaseUrl + "/packets/" + packetId;
+
+
+       try {
+           ResponseEntity<Map> response = restTemplate.exchange(url, HttpMethod.GET, HttpEntity.EMPTY, Map.class);
+           return extractDataMap(response);
+
+
+       } catch (HttpClientErrorException.Unauthorized e) {
+           tokenProvider.refreshToken();
+           ResponseEntity<Map> response = restTemplate.exchange(url, HttpMethod.GET, HttpEntity.EMPTY, Map.class);
+           return extractDataMap(response);
+
+
+       } catch (Exception e) {
+           log.error("Error fetching packet details: {}", e.getMessage());
+           return null;
+       }
+   }
+
+
+   private List<Integer> getEventIdsInPacket(Integer packetId) {
+       String url = eventManagerBaseUrl + "/event-packets/" + packetId + "/events";
+
+
+       try {
+           ResponseEntity<Map> response = restTemplate.exchange(url, HttpMethod.GET, HttpEntity.EMPTY, Map.class);
+           return extractEventIds(response);
+
+
+       } catch (HttpClientErrorException.Unauthorized e) {
+           tokenProvider.refreshToken();
+           ResponseEntity<Map> response = restTemplate.exchange(url, HttpMethod.GET, HttpEntity.EMPTY, Map.class);
+           return extractEventIds(response);
+
+
+       } catch (Exception e) {
+           log.error("Error fetching packet events: {}", e.getMessage());
+           return List.of();
+       }
+   }
+
+
+   @SuppressWarnings("unchecked")
+   private Map<String, Object> extractDataMap(ResponseEntity<Map> response) {
+       if (!response.getStatusCode().is2xxSuccessful() || response.getBody() == null) return null;
+
+
+       Object dataObj = response.getBody().get("data");
+       if (dataObj instanceof Map<?, ?> m) {
+           return (Map<String, Object>) m;
+       }
+       return null;
+   }
+
+
+   @SuppressWarnings("unchecked")
+   private List<Integer> extractEventIds(ResponseEntity<Map> response) {
+       Map<String, Object> data = extractDataMap(response);
+       if (data == null) return List.of();
+
+
+       Object contentObj = data.get("content");
+       if (!(contentObj instanceof List<?> content)) return List.of();
+
+
+       List<Integer> ids = new ArrayList<>();
+       for (Object item : content) {
+           if (item instanceof Map<?, ?> row) {
+               Object eventIdObj = ((Map<?, ?>) row).get("event_id");
+               if (eventIdObj instanceof Integer i) ids.add(i);
+               else if (eventIdObj instanceof Number n) ids.add(n.intValue());
+           }
+       }
+       return ids;
+   }
+}
+
+
+package com.tuiasi.pos.clientservice.services;
+
+
+import com.tuiasi.pos.clientservice.domain.dtos.ClientDto;
+import com.tuiasi.pos.clientservice.domain.dtos.TicketInfoDto;
+import com.tuiasi.pos.clientservice.domain.dtos.TicketRequestDto;
+import com.tuiasi.pos.clientservice.domain.entities.ClientEntity;
+import com.tuiasi.pos.clientservice.domain.entities.TicketInfoEntity;
+import org.bson.types.ObjectId;
+
+
+import java.util.List;
+import java.util.Optional;
+
+
+public interface ClientService {
+
+
+   ClientDto createClient(ClientDto clientDto);
+   Optional<ClientDto> findClientById(String clientId);
+   List<ClientDto> findAllClients();
+   ClientDto updateClient(String clientId, ClientDto clientDto);
+   void deleteByClientId(String clientId);
+
+
+   TicketInfoDto purchaseTicket(String clientId, TicketRequestDto request);
+   List<TicketInfoDto> getClientTickets(String clientId);
+
+
+}
+
+
+package com.tuiasi.pos.clientservice.services;
+
+
+import com.tuiasi.pos.clientservice.domain.dtos.EventManagerTicketDto;
+import com.tuiasi.pos.clientservice.domain.entities.TicketInfoEntity;
+
+
+import java.util.Optional;
+
+
+public interface EventManagerService {
+
+
+   // Creeaza un bilet in serviciul Event Manager
+   EventManagerTicketDto createTicketInEventManager(String ticketCode, Integer eventId, Integer packetId);
+
+
+   // Valideaza un bilet
+   boolean validateTicket(String ticketCode);
+
+
+   // Obtine informatii detaliate despre un bilet
+   Optional<TicketInfoEntity> getTicketDetails(String ticketCode);
+
+
+}
+
+
+
+package com.tuiasi.pos.clientservice;
+
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
+import org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration;
+
+
+@SpringBootApplication(exclude = {
+       DataSourceAutoConfiguration.class,
+       HibernateJpaAutoConfiguration.class
+})
+public class ClientServiceApplication {
+   public static void main(String[] args) {
+       SpringApplication.run(ClientServiceApplication.class, args);
+   }
+}
+
+
+Application.properties
+spring.application.name=client-service
+server.port=8002
+
+
+springdoc.enable-hateoas=false
+spring.data.mongodb.uri=mongodb://mongo_admin:mongo_admin_pass2025@mongodb:27017/client_service_db?authSource=admin
+
+
+logging.level.org.springframework.data.mongodb.core.MongoTemplate=DEBUG
+
+
+event.service.url=http://springboot-event-service:8001/api/event-manager
+
+
+spring.hateoas.use-hal-as-default-json-media-type=true
+
+
+logging.level.org.springframework=INFO
+logging.level.com.tuiasi.pos.clientservice=DEBUG
+
+
+idm.service.email=service@eventmanager.local
+idm.service.password=service_pass
+
+
+# gRPC Client pentru IDM
+grpc.client.idm-service.address=static://springboot-idm-service:50051
+grpc.client.idm-service.negotiationType=PLAINTEXT
+
+
+Docker-compose
+services:
+ mariadb:
+   image: mariadb:11.1
+   container_name: mariadb
+   restart: unless-stopped
+   ports:
+     - "3307:3306"
+   environment:
+     MARIADB_ROOT_PASSWORD: root_eventmanager_2025
+     MARIADB_DATABASE: event_manager_db
+     MARIADB_USER: event_manager_user
+     MARIADB_PASSWORD: event_manager_pass
+   volumes:
+     - mariadb_data:/var/lib/mysql
+     - ../database/creare-tabele.sql:/docker-entrypoint-initdb.d/1-creare-tabele.sql:ro
+     - ../database/inserare-tabele.sql:/docker-entrypoint-initdb.d/2-inserare-tabele.sql:ro
+
+
+ mariadb-idm:
+   image: mariadb:11.1
+   container_name: mariadb-idm
+   restart: unless-stopped
+   ports:
+     - "3308:3306"
+   environment:
+     MARIADB_ROOT_PASSWORD: root_idm_2025
+     MARIADB_DATABASE: users_db
+     MARIADB_USER: idm_user
+     MARIADB_PASSWORD: idm_pass
+   volumes:
+     - idm_db_data:/var/lib/mysql
+     - ../database/creare-db-users.sql:/docker-entrypoint-initdb.d/1-creare-db-users.sql:ro
+
+
+ mongodb:
+   image: mongo:7
+   container_name: mongodb
+   restart: always
+   ports:
+     - "27017:27017"
+   environment:
+     MONGO_INITDB_ROOT_USERNAME: mongo_admin
+     MONGO_INITDB_ROOT_PASSWORD: mongo_admin_pass2025
+   volumes:
+     - mongo_data:/data/db
+
+
+ springboot-idm-service:
+   build:
+     context: ..
+     dockerfile: docker/Dockerfile.idm-service
+   container_name: idm-service
+   restart: "no"
+   ports:
+    # - "8003:50051"
+     - "8003:8003"    # HTTP
+     - "50051:50051"  #grpc
+   depends_on:
+     - mariadb-idm
+   environment:
+     SPRING_DATASOURCE_URL: jdbc:mariadb://mariadb-idm:3306/users_db
+     SPRING_DATASOURCE_USERNAME: idm_user
+     SPRING_DATASOURCE_PASSWORD: idm_pass
+     GRPC_SERVER_PORT: "50051"
+     JWT_SECRET: your-256-bit-secret-key-here-minimum-32-characters
+
+
+ springboot-event-service:
+   build:
+     context: ..
+     dockerfile: docker/Dockerfile.event-service
+   container_name: event-service
+   restart: always
+   ports:
+     - "8001:8001"
+   depends_on:
+     - mariadb
+     - springboot-idm-service
+   environment:
+     SPRING_DATASOURCE_URL: jdbc:mariadb://mariadb:3306/event_manager_db
+     SPRING_DATASOURCE_USERNAME: event_manager_user
+     SPRING_DATASOURCE_PASSWORD: event_manager_pass
+     JWT_SECRET: your-256-bit-secret-key-here-minimum-32-characters
+
+
+ springboot-client-service:
+   build:
+     context: ..
+     dockerfile: docker/Dockerfile.client-service
+   container_name: client-service
+   restart: always
+   ports:
+     - "8002:8002"
+   depends_on:
+     - mongodb
+     - springboot-event-service
+     - springboot-idm-service
+   environment:
+     SPRING_DATA_MONGODB_URI: mongodb://mongo_admin:mongo_admin_pass2025@mongodb:27017/client_service_db?authSource=admin
+     EVENT_SERVICE_URL: http://springboot-event-service:8001/api/event-manager
+
+
+volumes:
+ mariadb_data:
+ idm_db_data:
+ mongo_data:
+
+
+
+
+
+
+Dockerfile-client_service
+FROM maven:3.9.9-eclipse-temurin-21 AS builder
+WORKDIR /build
+
+
+COPY pom.xml /build/pom.xml
+COPY idm_proto /build/idm_proto
+COPY idm_service /build/idm_service
+COPY event_service /build/event_service
+COPY client_service /build/client_service
+
+
+RUN mvn -q -pl client_service -am clean package -DskipTests
+
+
+FROM eclipse-temurin:21-jre
+RUN groupadd -r app && useradd -r -g app -d /app -s /sbin/nologin app
+
+
+WORKDIR /app
+COPY --from=builder --chown=app:app /build/client_service/target/client_service-0.0.1-SNAPSHOT.jar /app/app.jar
+
+
+USER app
+EXPOSE 8002
+ENTRYPOINT ["java", "-jar", "/app/app.jar"]
+
+
+Event_service
+package com.tuiasi.pos.eventmanager.grpc.client;
+
+
+import com.tuiasi.pos.idmproto.proto.*;
+
+
+import io.grpc.StatusRuntimeException;
+import net.devh.boot.grpc.client.inject.GrpcClient;
+import org.springframework.stereotype.Service;
+
+
+@Service
+public class IdmGrpcClient {
+
+
+   @GrpcClient("idm-service")
+   private AuthServiceGrpc.AuthServiceBlockingStub authServiceStub;
+
+
+   public LoginResponse login(String email, String password) {
+       return authServiceStub.login(LoginRequest.newBuilder()
+               .setEmail(email)
+               .setPassword(password)
+               .build());
+   }
+
+
+   public ValidateTokenResponse validateToken(String token) {
+
+
+       if (authServiceStub == null) {
+           throw new IllegalStateException("gRPC stub not injected. Check grpc.client.idm-service.* properties");
+       }
+
+
+       try {
+           ValidateTokenRequest request = ValidateTokenRequest.newBuilder()
+                   .setToken(token)
+                   .build();
+
+
+           return authServiceStub.validateToken(request);
+       } catch (StatusRuntimeException e) {
+           throw new RuntimeException("Failed to validate token: " + e.getMessage());
+       }
+   }
+}
+
+package com.tuiasi.pos.eventmanager.security;
+
+
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+public class AuthenticatedUser {
+   private Long userId;
+   private String email;
+   private String role;
+}
+
+package com.tuiasi.pos.eventmanager.security;
+
+
+import com.tuiasi.pos.eventmanager.grpc.client.IdmGrpcClient;
+import com.tuiasi.pos.idmproto.proto.ValidateTokenResponse;
+import jakarta.servlet.*;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+
+import java.io.IOException;
+@Component
+public class JwtAuthenticationFilter extends OncePerRequestFilter {
+
+
+   private final IdmGrpcClient idmGrpcClient;
+
+
+   public JwtAuthenticationFilter(IdmGrpcClient idmGrpcClient) {
+       this.idmGrpcClient = idmGrpcClient;
+   }
+
+
+   @Override
+   protected void doFilterInternal(HttpServletRequest request,
+                                   HttpServletResponse response,
+                                   FilterChain filterChain) throws ServletException, IOException {
+
+
+       String path = request.getRequestURI();
+       String method = request.getMethod();
+
+
+       if ("POST".equals(method) && path.equals("/api/auth/login")) {
+           filterChain.doFilter(request, response);
+           return;
+       }
+
+
+       if ("GET".equals(method) &&
+               (path.startsWith("/api/event-manager/events") ||
+                       path.startsWith("/api/event-manager/packets") ||
+                       path.startsWith("/api/event-manager/event-packets"))) {
+           filterChain.doFilter(request, response);
+           return;
+       }
+
+
+
+
+       String authHeader = request.getHeader("Authorization");
+       if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+           response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+           response.getWriter().write("{\"error\":\"Missing or invalid Authorization header\"}");
+           return;
+       }
+
+
+       String token = authHeader.substring(7).trim();
+       if (token.isEmpty()) {
+           response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+           response.getWriter().write("{\"error\":\"Empty token\"}");
+           return;
+       }
+
+
+       try {
+           ValidateTokenResponse validation = idmGrpcClient.validateToken(token);
+
+
+           if (!validation.getValid()) {
+               response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+               response.getWriter().write("{\"error\":\"" + validation.getMessage() + "\"}");
+               return;
+           }
+
+
+           AuthenticatedUser user = new AuthenticatedUser(
+                   validation.getUserId(),
+                   null,
+                   validation.getRole()
+           );
+
+
+           String role = validation.getRole();
+
+
+           boolean isTicketWrite =
+                   "PUT".equals(method) && path.startsWith("/api/event-manager/tickets/");
+
+
+           if (isTicketWrite && !(role.equals("SERVICE") || role.equals("ADMIN"))) {
+               response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+               response.getWriter().write("{\"error\":\"Insufficient role\"}");
+               return;
+           }
+           SecurityContextHolder.setUser(user);
+
+
+           filterChain.doFilter(request, response);
+
+
+       } catch (io.grpc.StatusRuntimeException grpcEx) {
+           response.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
+           response.getWriter().write("{\"error\":\"IDM service unavailable\"}");
+
+
+       } catch (Exception e) {
+           e.printStackTrace(); // TEMP
+           //response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+           //response.getWriter().write("{\"error\":\"Authentication failed\"}");
+           throw e;
+       }
+       finally {
+           SecurityContextHolder.clear();
+       }
+
+
+   }
+}
+
+package com.tuiasi.pos.eventmanager.security;
+
+
+public class SecurityContextHolder {
+   private static final ThreadLocal<AuthenticatedUser> context = new ThreadLocal<>();
+
+
+   public static void setUser(AuthenticatedUser user) {
+       context.set(user);
+   }
+
+
+   public static AuthenticatedUser getUser() {
+       return context.get();
+   }
+
+
+   public static void clear() {
+       context.remove();
+   }
+}
+
+package com.tuiasi.pos.eventmanager.controllers;
+
+
+import com.tuiasi.pos.eventmanager.grpc.client.IdmGrpcClient;
+import com.tuiasi.pos.idmproto.proto.LoginResponse;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+
+import java.util.Map;
+
+
+@RestController
+@RequestMapping("/api/auth")
+public class AuthController {
+
+
+   private final IdmGrpcClient idmGrpcClient;
+
+
+   public AuthController(IdmGrpcClient idmGrpcClient) {
+       this.idmGrpcClient = idmGrpcClient;
+   }
+
+
+   @PostMapping("/login")
+   public ResponseEntity<?> login(@RequestBody Map<String, String> body) {
+       String email = body.get("email");
+       String password = body.get("password");
+
+
+       LoginResponse r = idmGrpcClient.login(email, password);
+
+
+       return ResponseEntity.ok(Map.of(
+               "token", r.getToken(),
+               "message", r.getMessage(),
+               "success", r.getSuccess()
+       ));
+   }
+}
+
+package com.tuiasi.pos.eventmanager.controllers;
+
+
+import com.tuiasi.pos.eventmanager.ApiResult;
+import com.tuiasi.pos.eventmanager.config.assemblers.EventModelAssembler;
+import com.tuiasi.pos.eventmanager.config.assemblers.EventPacketModelAssembler;
+import com.tuiasi.pos.eventmanager.config.assemblers.TicketModelAssembler;
+import com.tuiasi.pos.eventmanager.domain.dtos.EventDto;
+import com.tuiasi.pos.eventmanager.domain.dtos.EventPacketDto;
+import com.tuiasi.pos.eventmanager.domain.dtos.PacketDto;
+import com.tuiasi.pos.eventmanager.domain.dtos.TicketDto;
+import com.tuiasi.pos.eventmanager.domain.entities.*;
+import com.tuiasi.pos.eventmanager.services.EventPacketService;
+import com.tuiasi.pos.eventmanager.services.EventService;
+import com.tuiasi.pos.eventmanager.services.PacketService;
+import com.tuiasi.pos.eventmanager.services.TicketService;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.hateoas.CollectionModel;
+import org.springframework.hateoas.EntityModel;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+
+
+import java.util.*;
+
+
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.linkTo;
+import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.methodOn;
+
+
+@Tag(name = "Events", description = "CRUD operations and related resources for events")
+@RestController
+@RequestMapping("/api/event-manager/")
+public class EventController {
+
+
+   private final EventService eventService;
+   private final PacketService packetService;
+   private final TicketService ticketService;
+   private final EventPacketService eventPacketService;
+
+
+   private final EventModelAssembler eventAssembler;
+   private final EventPacketModelAssembler eventPacketAssembler;
+   private final TicketModelAssembler ticketAssembler;
+
+
+
+
+   @Autowired
+   public EventController(EventService eventService,
+                          PacketService packetService,
+                          TicketService ticketService,
+                          EventPacketService eventPacketService,
+
+
+                          EventModelAssembler eventAssembler,
+                          EventPacketModelAssembler eventPacketAssembler,
+                          TicketModelAssembler ticketAssembler) {
+
+
+       this.eventService = eventService;
+       this.packetService = packetService;
+       this.ticketService = ticketService;
+       this.eventPacketService = eventPacketService;
+
+
+       this.eventAssembler = eventAssembler;
+       this.eventPacketAssembler = eventPacketAssembler;
+       this.ticketAssembler = ticketAssembler;
+   }
+
+
+   @Operation(summary = "Get all events", description = "Retrieve events, optionally filtered by name or location")
+   @GetMapping("/events")
+   public ResponseEntity<ApiResult<CollectionModel<EntityModel<EventDto>>>> getAllEvents(
+           @Parameter(description = "Filter by event location")
+           @RequestParam(name = "location", required = false) String location,
+
+
+           @Parameter(description = "Filter by event name")
+           @RequestParam(name = "name", required = false) String name) {
+
+
+       List<EventDto> events;
+
+
+       if (name != null && !name.isEmpty()) {
+           events = eventService.findEventsByName(name);
+       } else if (location != null && !location.isEmpty()) {
+           events = eventService.findEventsByLocation(location);
+       } else {
+           events = eventService.findAll();
+       }
+
+
+       if (events.isEmpty()) {
+           return ResponseEntity.ok(
+                   new ApiResult<>("No events found for the given filter", null)
+           );
+       }
+
+
+       CollectionModel<EntityModel<EventDto>> collectionModel =
+               eventAssembler.toCollectionModel(events, location, name);
+
+
+       ApiResult<CollectionModel<EntityModel<EventDto>>> response =
+               new ApiResult<>("Events retrieved successfully", collectionModel);
+
+
+       return ResponseEntity.ok(response);
+   }
+
+
+
+
+   @Operation(
+           summary = "Get event by ID",
+           description = "Returns details about a specific event using its ID"
+   )
+   @ApiResponses({
+           @ApiResponse(responseCode = "200", description = "Event retrieved successfully"),
+           @ApiResponse(responseCode = "404", description = "Event not found")
+   })
+   @GetMapping(path = "events/{eventId}")
+   public ResponseEntity<ApiResult<EntityModel<EventDto>>> getEvent(
+           @PathVariable("eventId") Integer eventId) {
+
+
+       Optional<EventDto> foundEvent = eventService.findById(eventId);
+
+
+       if (foundEvent.isEmpty()) {
+           ApiResult<EntityModel<EventDto>> response =
+                   new ApiResult<>("Event not found with ID " + eventId, null);
+
+
+           return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+       }
+
+
+       EntityModel<EventDto> model = eventAssembler.toModel(foundEvent.get());
+
+
+       ApiResult<EntityModel<EventDto>> response =
+               new ApiResult<>("Event found successfully", model);
+
+
+       return ResponseEntity.ok(response);
+   }
+
+
+   @Operation(summary = "Create a new event")
+   @PostMapping(path = "/events")
+   public ResponseEntity<ApiResult<EntityModel<EventDto>>> createEvent(
+           @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                   description = "The event details",
+                   required = true
+           )
+           @RequestBody EventDto eventDto) {
+
+
+       if (eventDto.getName() == null || eventDto.getName().isEmpty()) {
+           ApiResult<EntityModel<EventDto>> errorResponse =
+                   new ApiResult<>("Event name is required", null);
+
+
+           return ResponseEntity.unprocessableEntity().body(errorResponse);
+       }
+
+
+       if (eventService.existsByName(eventDto.getName())) {
+           ApiResult<EntityModel<EventDto>> conflictResponse =
+                   new ApiResult<>("An event with this name already exists", null);
+
+
+           return ResponseEntity.status(HttpStatus.CONFLICT).body(conflictResponse);
+       }
+
+
+       EventDto savedDto = eventService.createEvent(eventDto);
+
+
+       EntityModel<EventDto> entityModel = eventAssembler.toModel(savedDto);
+
+
+       ApiResult<EntityModel<EventDto>> response =
+               new ApiResult<>("Event created successfully", entityModel);
+
+
+       return ResponseEntity.created(
+                       linkTo(methodOn(EventController.class).getEvent(savedDto.getEventId())).toUri())
+               .body(response);
+   }
+
+
+   @Operation(
+           summary = "Delete event by ID",
+           description = "Deletes an event identified by its ID. The event cannot be deleted if it has related tickets or event-packets."
+   )
+   @ApiResponses({
+           @ApiResponse(responseCode = "200", description = "Event deleted successfully"),
+           @ApiResponse(responseCode = "404", description = "Event not found"),
+           @ApiResponse(responseCode = "409", description = "Event cannot be deleted due to existing related data"),
+           @ApiResponse(responseCode = "500", description = "Unexpected internal server error")
+   })
+   @DeleteMapping(path = "/events/{eventId}")
+   public ResponseEntity<ApiResult<EntityModel<EventDto>>> deleteEvent(
+           @Parameter(description = "ID of the event to be deleted", required = true)
+           @PathVariable("eventId") Integer eventId)
+   {
+       Optional<EventDto> foundEvent = eventService.findById(eventId);
+
+
+       if (foundEvent.isEmpty()) {
+           ApiResult<EntityModel<EventDto>> notFoundResponse =
+                   new ApiResult<>("Event not found with ID " + eventId + ". Please check the event ID and try again.", null);
+
+
+           return ResponseEntity.status(HttpStatus.NOT_FOUND).body(notFoundResponse);
+       }
+
+
+       try {
+           eventService.deleteById(eventId);
+
+
+           EntityModel<EventDto> entityModel = eventAssembler.toModel(foundEvent.get());
+
+
+           ApiResult<EntityModel<EventDto>> successResponse =
+                   new ApiResult<>("Event deleted successfully", entityModel);
+
+
+           return ResponseEntity.ok(successResponse);
+
+
+       } catch (org.springframework.dao.DataIntegrityViolationException e) {
+
+
+           ApiResult<EntityModel<EventDto>> conflictResponse =
+                   new ApiResult<>(
+                           "Cannot delete event with ID " + eventId
+                                   + " because there are related tickets or event-packets. Please delete those first.", null
+                   );
+           return ResponseEntity.status(HttpStatus.CONFLICT).body(conflictResponse);
+
+
+       } catch (Exception e) {
+           ApiResult<EntityModel<EventDto>> errorResponse =
+                   new ApiResult<>(
+                           "Unexpected error while deleting event: "  + e.getMessage(),
+                           null
+                   );
+
+
+           return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(errorResponse);
+       }
+   }
+
+
+   /* _______________________________________________________________________________________________________________________________*/
+
+
+
+
+   @Operation(
+           summary = "Get all event-packet associations for an event",
+           description = "Retrieves a list of all packet associations belonging to a given event."
+   )
+   @ApiResponses({
+           @ApiResponse(responseCode = "200", description = "Event-packet associations retrieved successfully"),
+           @ApiResponse(responseCode = "404", description = "Event not found")
+   })
+   @GetMapping(path = "/events/{eventId}/event-packets")
+   public ResponseEntity<ApiResult<CollectionModel<EntityModel<EventPacketDto>>>> getEventPacketsForEvent(
+           @Parameter(description = "ID of the event for which packets are retrieved", required = true)
+           @PathVariable("eventId") Integer eventId)
+   {
+
+
+       // Verificare dacă evenimentul exista
+       Optional<EventDto> event = eventService.findById(eventId);
+       if (event.isEmpty()) {
+           ApiResult<CollectionModel<EntityModel<EventPacketDto>>> notFoundResponse =
+                   new ApiResult<>("Event not found with ID " + eventId, null);
+           return ResponseEntity.status(HttpStatus.NOT_FOUND).body(notFoundResponse); // 404
+       }
+
+
+       // Preluare asociere event-packet
+       List<EventPacketDto> eventPackets = eventPacketService.findByEventId(eventId);
+
+
+       // HATEOAS
+       CollectionModel<EntityModel<EventPacketDto>> collectionModel =
+               eventPacketAssembler.toCollectionModel(eventPackets);
+
+
+       // raspuns
+       ApiResult<CollectionModel<EntityModel<EventPacketDto>>> response =
+               new ApiResult<>("Event-Packet associations retrieved successfully", collectionModel);
+
+
+       return ResponseEntity.ok(response); // 200
+   }
+
+
+
+
+   @Operation(
+           summary = "Add a packet to an event",
+           description = "Creates an Event-Packet association. The packet and event must exist, and the association must not already exist."
+   )
+   @ApiResponses({
+           @ApiResponse(responseCode = "201", description = "Event-Packet association created successfully"),
+           @ApiResponse(responseCode = "400", description = "Event ID mismatch in URL and body"),
+           @ApiResponse(responseCode = "404", description = "Event or packet not found"),
+           @ApiResponse(responseCode = "409", description = "Event-Packet association already exists")
+   })
+
+
+
+
+   @PostMapping(path = "/events/{eventId}/event-packets")
+   public ResponseEntity<Object> addPacketToEvent(
+           @Parameter(description = "ID of the event", required = true)
+           @PathVariable("eventId") Integer eventId,
+
+
+           @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                   description = "Event-Packet association payload", required = true
+           )
+           @RequestBody EventPacketDto eventPacketDto)
+   {
+
+
+       // validare: existenta evenimentului
+       Optional<EventDto> foundEvent = eventService.findById(eventId);
+       if (foundEvent.isEmpty())
+       {
+           return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                   .body(Map.of(
+                           "status", "error",
+                           "message", "Event with ID " + eventId + " not found"
+                   ));
+       }
+
+
+       // validare: id ul din dto trebuie sa fie identic cu cel din url
+       if (!eventId.equals(eventPacketDto.getEventId())) {
+           return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                   .body(Map.of(
+                           "status", "error",
+                           "message", "Event ID mismatch"
+                   ));
+       }
+
+
+
+
+       // validare: existenta packet
+       Optional<PacketDto> packet = packetService.findById(eventPacketDto.getPacketId());
+       if (packet.isEmpty()) {
+           return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                   .body(Map.of(
+                           "status", "error",
+                           "message", "Packet not found with ID " + eventPacketDto.getPacketId()
+                   ));
+       }
+
+
+       // validare: existenta asociere event-packet
+       EventPacketId eventPacketId = new EventPacketId(eventId, eventPacketDto.getPacketId());
+       if (eventPacketService.existsById(eventPacketId)) {
+           return ResponseEntity.status(HttpStatus.CONFLICT)
+                   .body(Map.of(
+                           "status", "error",
+                           "message", "Event-Packet association already exists"
+                   ));
+       }
+
+
+       // creare dto
+       EventPacketDto savedEventPacket = eventPacketService.createEventPacket(eventPacketDto);
+
+
+       // hateoas
+       EntityModel<EventPacketDto> model = eventPacketAssembler.toModel(savedEventPacket);
+
+
+       return ResponseEntity.status(HttpStatus.CREATED)
+               .body(new ApiResult<>("Event-Packet association created successfully", model));
+
+
+   }
+
+
+   @Operation(
+           summary = "Get all tickets for an event",
+           description = "Retrieves all tickets associated with a specific event ID."
+   )
+   @ApiResponses({
+           @ApiResponse(responseCode = "200", description = "Tickets retrieved successfully"),
+           @ApiResponse(responseCode = "404", description = "Event not found")
+   })
+   @GetMapping("/events/{eventId}/tickets")
+   public ResponseEntity<ApiResult<CollectionModel<EntityModel<TicketDto>>>> getTicketsForEvent(
+           @Parameter(description = "ID of the event for which tickets are retrieved", required = true)
+           @PathVariable("eventId") Integer eventId)
+   {
+
+
+       // validare: evenimentul exista
+       Optional<EventDto> foundEvent = eventService.findById(eventId);
+       if (foundEvent.isEmpty()) {
+           ApiResult<CollectionModel<EntityModel<TicketDto>>> notFoundResponse =
+                   new ApiResult<>("Event not found with ID " + eventId, null);
+           return ResponseEntity.status(HttpStatus.NOT_FOUND).body(notFoundResponse);
+       }
+
+
+       // Preluare bilete asociate evenimentului
+       List<TicketDto> tickets = ticketService.findByEventId(eventId);
+
+
+       //  HATEOAS
+       CollectionModel<EntityModel<TicketDto>> collectionModel =
+               ticketAssembler.toCollectionModel(tickets);
+
+
+       // raspuns
+       String message = tickets.isEmpty()
+               ? "No tickets found for this event"
+               : "Tickets fetched successfully";
+
+
+       ApiResult<CollectionModel<EntityModel<TicketDto>>> response =
+               new ApiResult<>(message, collectionModel);
+
+
+       return ResponseEntity.ok(response);
+   }
+
+
+
+
+   @Operation(
+           summary = "Get a ticket by event ID and ticket code",
+           description = "Retrieves a specific ticket associated with an event using its unique code."
+   )
+   @ApiResponses({
+           @ApiResponse(responseCode = "200", description = "Ticket retrieved successfully"),
+           @ApiResponse(responseCode = "404", description = "Event or ticket not found")
+   })
+   @GetMapping(path = "/events/{eventId}/tickets/{code}")
+   public ResponseEntity<ApiResult<EntityModel<TicketDto>>> getTicketForEvent(
+           @Parameter(description = "ID of the event that owns the ticket", required = true)
+           @PathVariable("eventId") Integer eventId,
+
+
+           @Parameter(description = "Unique ticket code", required = true)
+           @PathVariable String code)
+   {
+
+
+       // Verificare existenta eveniment
+       Optional<EventDto> event = eventService.findById(eventId);
+       if (event.isEmpty()) {
+           ApiResult<EntityModel<TicketDto>> notFoundResponse =
+                   new ApiResult<>("Event not found with ID " + eventId, null);
+           return ResponseEntity.status(HttpStatus.NOT_FOUND).body(notFoundResponse); // 404
+       }
+
+
+       // Preluare bilet asociat evenimentului
+       Optional<TicketDto> ticket = ticketService.getTicketForEvent(eventId, code);
+       if (ticket.isEmpty()) {
+           ApiResult<EntityModel<TicketDto>> notFoundResponse =
+                   new ApiResult<>("No ticket found for event ID " + eventId + " and code '" + code + "'", null);
+           return ResponseEntity.status(HttpStatus.NOT_FOUND).body(notFoundResponse); // 404
+       }
+
+
+       // HATEOAS
+       EntityModel<TicketDto> entityModel = ticketAssembler.toModel(ticket.get());
+
+
+       ApiResult<EntityModel<TicketDto>> response =
+               new ApiResult<>("Ticket found for the specified event and code", entityModel);
+
+
+       return ResponseEntity.ok(response); // 200
+   }
+
+
+}
+
+
+Idm-service
+package com.tuiasi.pos.idmservice.config;
+
+
+import com.tuiasi.pos.idmservice.security.AdminOnlyFilter;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+
+
+@Configuration
+@EnableWebSecurity
+public class SecurityConfig {
+
+
+   @Bean
+   public SecurityFilterChain filterChain(HttpSecurity http, AdminOnlyFilter adminOnlyFilter) throws Exception {
+       http
+               .csrf(csrf -> csrf.disable())
+               .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+               .httpBasic(b -> b.disable())
+               .formLogin(f -> f.disable())
+               .logout(l -> l.disable())
+               .authorizeHttpRequests(auth -> auth
+                       .requestMatchers("/api/auth/**").permitAll()
+                       .requestMatchers("/error").permitAll()
+                       .anyRequest().permitAll()
+               )
+               .addFilterBefore(adminOnlyFilter, UsernamePasswordAuthenticationFilter.class);
+
+
+       return http.build();
+   }
+
+
+   @Bean
+   public PasswordEncoder passwordEncoder() {
+       return new BCryptPasswordEncoder();
+   }
+}
+
+package com.tuiasi.pos.idmservice.config;
+
+
+import com.tuiasi.pos.idmservice.persistence.domain.entities.UserEntity;
+import com.tuiasi.pos.idmservice.persistence.domain.enums.UserRole;
+import com.tuiasi.pos.idmservice.persistence.repositories.UserRepository;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.CommandLineRunner;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.crypto.password.PasswordEncoder;
+
+
+import java.util.Arrays;
+
+
+@Configuration
+public class SeedUsersConfig {
+
+
+   @Bean
+   CommandLineRunner seedUsers(
+           UserRepository userRepository,
+           PasswordEncoder passwordEncoder,
+           @Value("${idm.seed.users:}") String seedUsers
+   ) {
+       return args -> {
+           if (seedUsers == null || seedUsers.trim().isEmpty()) {
+               return;
+           }
+
+
+           Arrays.stream(seedUsers.split("\\s*,\\s*"))
+                   .filter(s -> !s.isBlank())
+                   .forEach(entry -> upsertUser(entry, userRepository, passwordEncoder));
+       };
+   }
+
+
+   private void upsertUser(String entry,
+                           UserRepository userRepository,
+                           PasswordEncoder passwordEncoder) {
+       // format: email:password:ROLE
+       String[] parts = entry.split(":", 3);
+       if (parts.length != 3) {
+           return;
+       }
+
+
+       String email = parts[0].trim();
+       String rawPassword = parts[1];
+       String roleStr = parts[2].trim();
+
+
+       UserRole role;
+       try {
+           role = UserRole.valueOf(roleStr);
+       } catch (IllegalArgumentException ex) {
+           return; // rol invalid
+       }
+
+
+       UserEntity user = userRepository.findByEmail(email).orElse(null);
+
+
+       if (user == null) {
+           UserEntity newUser = UserEntity.builder()
+                   .email(email)
+                   .password(passwordEncoder.encode(rawPassword))
+                   .role(role)
+                   .build();
+           userRepository.save(newUser);
+           return;
+       }
+
+
+       // update doar daca parola nu e bcrypt (ca in SeedConfig-ul tau)
+       String current = user.getPassword();
+       boolean looksBcrypt = current != null && current.startsWith("$2");
+
+
+       boolean roleDiffers = user.getRole() != role;
+
+
+       if (!looksBcrypt) {
+           user.setPassword(passwordEncoder.encode(rawPassword));
+       }
+       if (roleDiffers) {
+           user.setRole(role);
+       }
+
+
+       if (!looksBcrypt || roleDiffers) {
+           userRepository.save(user);
+       }
+   }
+}
+
+
+package com.tuiasi.pos.idmservice.controllers;
+
+
+import com.tuiasi.pos.idmservice.persistence.domain.dtos.UserDto;
+import com.tuiasi.pos.idmservice.persistence.repositories.UserRepository;
+import org.springframework.web.bind.annotation.*;
+
+
+import java.util.List;
+
+
+@RestController
+@RequestMapping("/api/admin/users")
+public class AdminUsersController {
+
+
+   private final UserRepository userRepository;
+
+
+   public AdminUsersController(UserRepository userRepository) {
+       this.userRepository = userRepository;
+   }
+
+
+   @GetMapping
+   public List<UserDto> getAll() {
+       return userRepository.findAll().stream()
+               .map(u -> new UserDto(u.getId(), u.getEmail(), u.getRole()))
+               .toList();
+   }
+}
+
+
+package com.tuiasi.pos.idmservice.controllers;
+
+
+import com.tuiasi.pos.idmservice.persistence.domain.dtos.CreateUserRequest;
+import com.tuiasi.pos.idmservice.persistence.domain.dtos.UpdateUserRequest;
+import com.tuiasi.pos.idmservice.persistence.domain.dtos.UserDto;
+import com.tuiasi.pos.idmservice.services.UserService;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+
+import java.util.List;
+
+
+@RestController
+@RequestMapping("/api/users")
+public class UserController {
+
+
+   private final UserService users;
+
+
+   public UserController(UserService users) {
+       this.users = users;
+   }
+
+
+   @GetMapping
+   public ResponseEntity<List<UserDto>> all() {
+       return ResponseEntity.ok(users.findAll());
+   }
+
+
+   @PostMapping
+   public ResponseEntity<UserDto> create(@RequestBody CreateUserRequest req) {
+       return ResponseEntity.ok(users.create(req));
+   }
+
+
+   @PutMapping("/{id}")
+   public ResponseEntity<UserDto> update(@PathVariable Long id, @RequestBody UpdateUserRequest req) {
+       return ResponseEntity.ok(users.update(id, req));
+   }
+
+
+   @DeleteMapping("/{id}")
+   public ResponseEntity<Void> delete(@PathVariable Long id) {
+       users.delete(id);
+       return ResponseEntity.noContent().build();
+   }
+}
+
+package com.tuiasi.pos.idmservice.grpc;
+
+
+import com.tuiasi.pos.idmservice.persistence.domain.dtos.LoginRequestDto;
+import com.tuiasi.pos.idmservice.persistence.domain.dtos.TokenResponseDto;
+import com.tuiasi.pos.idmservice.persistence.domain.dtos.ValidationResponseDto;
+import com.tuiasi.pos.idmservice.services.AuthService;
+import com.tuiasi.pos.idmproto.proto.AuthServiceGrpc;
+import com.tuiasi.pos.idmproto.proto.LoginRequest;
+import com.tuiasi.pos.idmproto.proto.LoginResponse;
+import com.tuiasi.pos.idmproto.proto.LogoutRequest;
+import com.tuiasi.pos.idmproto.proto.LogoutResponse;
+import com.tuiasi.pos.idmproto.proto.ValidateTokenRequest;
+import com.tuiasi.pos.idmproto.proto.ValidateTokenResponse;
+import io.grpc.stub.StreamObserver;
+import net.devh.boot.grpc.server.service.GrpcService;
+import org.springframework.stereotype.Service;
+
+
+@GrpcService
+public class IdmGrpcService extends AuthServiceGrpc.AuthServiceImplBase {
+
+
+   private final AuthService authService;
+
+
+   public IdmGrpcService(AuthService authService) {
+       this.authService = authService;
+   }
+
+
+   @Override
+   public void login(LoginRequest request, StreamObserver<LoginResponse> responseObserver) {
+       TokenResponseDto dto = authService.login(
+               new LoginRequestDto(request.getEmail(), request.getPassword())
+       );
+
+
+       LoginResponse response = LoginResponse.newBuilder()
+               .setSuccess(dto.isSuccess())
+               .setToken(dto.getToken() == null ? "" : dto.getToken())
+               .setMessage(dto.getMessage() == null ? "" : dto.getMessage())
+               .build();
+
+
+       responseObserver.onNext(response);
+       responseObserver.onCompleted();
+   }
+
+
+   @Override
+   public void validateToken(ValidateTokenRequest request,
+                             StreamObserver<ValidateTokenResponse> responseObserver) {
+       ValidationResponseDto dto = authService.validateToken(request.getToken());
+
+
+       ValidateTokenResponse response = ValidateTokenResponse.newBuilder()
+               .setValid(dto.isValid())
+               .setExpired(dto.isExpired())
+               .setUserId(dto.getUserId() == null ? 0L : dto.getUserId())
+               .setRole(dto.getRole() == null ? "" : dto.getRole())
+               .setMessage(dto.getMessage() == null ? "" : dto.getMessage())
+               .build();
+
+
+       responseObserver.onNext(response);
+       responseObserver.onCompleted();
+   }
+
+
+   @Override
+   public void logout(LogoutRequest request, StreamObserver<LogoutResponse> responseObserver) {
+       authService.logout(request.getToken());
+
+
+       LogoutResponse response = LogoutResponse.newBuilder()
+               .setSuccess(true)
+               .setMessage("Logged out")
+               .build();
+
+
+       responseObserver.onNext(response);
+       responseObserver.onCompleted();
+   }
+}
+
+
+package com.tuiasi.pos.idmservice.persistence.domain.dtos;
+
+
+import com.tuiasi.pos.idmservice.persistence.domain.enums.UserRole;
+
+
+public record CreateUserRequest(String email, String password, UserRole role) {}
+
+
+package com.tuiasi.pos.idmservice.persistence.domain.dtos;
+
+
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+
+@NoArgsConstructor
+@AllArgsConstructor
+@Data
+public class LoginRequestDto {
+
+
+   private String email;
+   private String password;
+}
+
+
+package com.tuiasi.pos.idmservice.persistence.domain.dtos;
+
+
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+
+@NoArgsConstructor
+@AllArgsConstructor
+@Data
+public class TokenResponseDto {
+   private String token;
+   private boolean success;
+   private String message;
+}
+
+
+package com.tuiasi.pos.idmservice.persistence.domain.dtos;
+
+
+import com.tuiasi.pos.idmservice.persistence.domain.enums.UserRole;
+
+
+public record UpdateUserRequest(String email, String password, UserRole role) {}
+
+
+package com.tuiasi.pos.idmservice.persistence.domain.dtos;
+
+
+import com.tuiasi.pos.idmservice.persistence.domain.enums.UserRole;
+
+
+public record UserDto(Long id, String email, UserRole role) {}
+
+
+package com.tuiasi.pos.idmservice.persistence.domain.dtos;
+
+
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+
+@NoArgsConstructor
+@AllArgsConstructor
+@Data
+public class ValidationResponseDto {
+   private boolean valid;
+   private boolean expired;
+   private Long userId;
+   private String role;
+   private String message;
+}
+
+
+package com.tuiasi.pos.idmservice.persistence.domain.entities;
+
+
+import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+
+import java.time.LocalDateTime;
+
+
+@Data
+@AllArgsConstructor
+@NoArgsConstructor
+@Builder
+@Entity
+@Table(name = "invalidated_tokens")
+public class InvalidatedTokenEntity {
+   @Id
+   private String jti;
+
+
+   @Column(nullable = false)
+   private LocalDateTime invalidatedAt;
+
+
+   @Column(nullable = false)
+   private LocalDateTime expiresAt;
+}
+
+
+package com.tuiasi.pos.idmservice.persistence.domain.entities;
+
+
+import com.tuiasi.pos.idmservice.persistence.domain.enums.UserRole;
+import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+
+@Data
+@AllArgsConstructor
+@NoArgsConstructor
+@Builder
+@Entity
+@Table(name = "users")
+public class UserEntity {
+
+
+   @Id
+   @GeneratedValue(strategy = GenerationType.IDENTITY)
+   @Column(name = "user_id")
+   private Long id;
+
+
+   @Column(unique = true, nullable = false)
+   private String email;
+
+
+   @Column(nullable = false)
+   private String password;
+
+
+   @Enumerated(EnumType.STRING)
+   @Column(nullable = false)
+   private UserRole role;
+}
+
+
+package com.tuiasi.pos.idmservice.persistence.domain.enums;
+
+
+public enum UserRole {
+   ADMIN,
+   OWNER_EVENT,
+   CLIENT
+}
+
+
+package com.tuiasi.pos.idmservice.persistence.domain.exceptions;
+
+
+public class AuthenticationException extends RuntimeException {
+   public AuthenticationException(String message) {
+       super(message);
+   }
+}
+
+package com.tuiasi.pos.idmservice.persistence.repositories;
+
+
+import com.tuiasi.pos.idmservice.persistence.domain.entities.InvalidatedTokenEntity;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+
+import java.time.LocalDateTime;
+
+
+@Repository
+public interface InvalidatedTokenRepository extends JpaRepository<InvalidatedTokenEntity, String> {
+   boolean existsByJti(String jti);
+   void deleteByExpiresAtBefore(LocalDateTime dateTime);
+}
+
+package com.tuiasi.pos.idmservice.persistence.repositories;
+
+
+import com.tuiasi.pos.idmservice.persistence.domain.entities.UserEntity;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+
+import java.util.Optional;
+
+
+@Repository
+public interface UserRepository extends JpaRepository<UserEntity, Long> {
+   Optional<UserEntity> findByEmail(String email);
+   boolean existsByEmail(String email);
+}
+
+package com.tuiasi.pos.idmservice.security;
+
+
+import io.jsonwebtoken.Claims;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.stereotype.Component;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+
+import java.io.IOException;
+
+
+@Component
+public class AdminOnlyFilter extends OncePerRequestFilter {
+
+
+   private final JwtService jwtService;
+   private final TokenBlacklistService blacklist;
+
+
+   public AdminOnlyFilter(JwtService jwtService, TokenBlacklistService blacklist) {
+       this.jwtService = jwtService;
+       this.blacklist = blacklist;
+   }
+
+
+   @Override
+   protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
+           throws ServletException, IOException {
+
+
+       if ("OPTIONS".equalsIgnoreCase(req.getMethod())) {
+           chain.doFilter(req, res);
+           return;
+       }
+
+
+       String path = req.getRequestURI();
+
+
+       if (!path.startsWith("/api/users")) {
+           chain.doFilter(req, res);
+           return;
+       }
+       res.setContentType("application/json");
+       res.setCharacterEncoding("UTF-8");
+
+
+
+
+       String auth = req.getHeader("Authorization");
+       if (auth == null || !auth.startsWith("Bearer ")) {
+           res.setStatus(401);
+           res.getWriter().write("{\"error\":\"Missing Authorization\"}");
+           return;
+       }
+
+
+       String token = auth.substring(7).trim();
+
+
+       try {
+           Claims c = jwtService.parseToken(token);
+
+
+           if (blacklist.isBlacklisted(c.getId())) {
+               res.setStatus(401);
+               res.getWriter().write("{\"error\":\"Token blacklisted\"}");
+               return;
+           }
+
+
+           String role = c.get("role", String.class);
+           if (!"ADMIN".equals(role)) {
+               res.setStatus(403);
+               res.getWriter().write("{\"error\":\"Forbidden\"}");
+               return;
+           }
+
+
+           chain.doFilter(req, res);
+       } catch (Exception e) {
+           res.setStatus(401);
+           res.getWriter().write("{\"error\":\"Invalid token\"}");
+       }
+   }
+}
+
+package com.tuiasi.pos.idmservice.security;
+
+
+import com.tuiasi.pos.idmservice.persistence.domain.entities.UserEntity;
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.SignatureAlgorithm;
+import io.jsonwebtoken.security.Keys;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+
+
+import java.security.Key;
+import java.time.Instant;
+import java.util.Date;
+import java.util.UUID;
+import java.util.function.Function;
+
+
+@Component
+public class JwtService {
+
+
+   @Value("${jwt.secret}")
+   private String secret;
+
+
+   @Value("${jwt.expiration}")
+   private long expiration;
+
+
+   private Key getSigningKey() {
+       return Keys.hmacShaKeyFor(secret.getBytes());
+   }
+
+
+   public String generateToken(UserEntity user) {
+       return Jwts.builder()
+               .claim("role", user.getRole().name())
+               .claim("email", user.getEmail())
+               .setSubject(String.valueOf(user.getId()))
+               .setId(UUID.randomUUID().toString())
+               .setIssuedAt(Date.from(Instant.now()))
+               .setExpiration(Date.from(Instant.now().plusMillis(expiration)))
+               .setIssuer("idm-service")
+               .signWith(getSigningKey(), SignatureAlgorithm.HS256)
+               .compact();
+   }
+
+
+   public Claims parseToken(String token) {
+       return Jwts.parserBuilder()
+               .setSigningKey(getSigningKey())
+               .build()
+               .parseClaimsJws(token)
+               .getBody();
+   }
+
+
+   public <T> T extractClaim(String token, Function<Claims, T> claimsResolver) {
+       final Claims claims = parseToken(token);
+       return claimsResolver.apply(claims);
+   }
+
+
+   public String extractEmail(String token) {
+       return extractClaim(token, claims -> claims.get("email", String.class));
+   }
+
+
+   public Long extractUserId(String token) {
+       return Long.valueOf(extractClaim(token, Claims::getSubject));
+   }
+
+
+
+
+   public String extractRole(String token) {
+       return extractClaim(token, claims -> claims.get("role", String.class));
+   }
+
+
+   public String extractJti(String token) {
+       return extractClaim(token, Claims::getId);
+   }
+
+
+   public Date extractExpiration(String token) {
+       return extractClaim(token, Claims::getExpiration);
+   }
+
+
+   public boolean isTokenExpired(String token) {
+       return extractExpiration(token).before(new Date());
+   }
+}
+
+
+
+
+/*
+
+
+package com.tuiasi.pos.idmservice.services;
+
+
+import com.tuiasi.pos.idmservice.persistence.domain.dtos.ValidationResponseDto;
+import com.tuiasi.pos.idmservice.persistence.domain.entities.UserEntity;
+
+
+public interface JwtService {
+   String generateToken(UserEntity user);
+   ValidationResponseDto validateToken(String token);
+   void invalidateToken(String token); // pentru Logout
+}
+
+
+package com.tuiasi.pos.idmservice.services.impl;
+
+
+import com.tuiasi.pos.idmservice.persistence.domain.dtos.ValidationResponseDto;
+import com.tuiasi.pos.idmservice.persistence.domain.entities.UserEntity;
+import com.tuiasi.pos.idmservice.security.JwtService;
+import com.tuiasi.pos.idmservice.security.TokenBlacklistService;
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+
+import java.util.Date;
+
+
+@Service
+public class JwtServiceImpl implements com.tuiasi.pos.idmservice.services.JwtService {
+
+
+   private final JwtService jwtUtil;
+   private final TokenBlacklistService tokenBlacklist;
+
+
+   @Autowired
+   public JwtServiceImpl(JwtService jwtUtil, TokenBlacklistService tokenBlacklist) {
+       this.jwtUtil = jwtUtil;
+       this.tokenBlacklist = tokenBlacklist;
+   }
+
+
+   @Override
+   public String generateToken(UserEntity user) {
+       return jwtUtil.generateToken(user);
+   }
+
+
+   @Override
+   public ValidationResponseDto validateToken(String token) {
+       try {
+           String jti = jwtUtil.extractJti(token);
+
+
+           if (tokenBlacklist.isBlacklisted(jti)) {
+               return new ValidationResponseDto(false, null, null, "Token has been blacklisted.");
+           }
+
+
+           Claims claims = jwtUtil.parseToken(token);
+
+
+           if (claims.getExpiration().before(new Date())) {
+               tokenBlacklist.blacklistToken(claims, token);
+               return new ValidationResponseDto(false, null, null, "Token expired.");
+           }
+
+
+           Long userId = claims.get("userId", Long.class);
+           String role = claims.get("role", String.class);
+
+
+           return new ValidationResponseDto(true, userId, role, "Token is valid.");
+
+
+       } catch (JwtException e) {
+           return new ValidationResponseDto(false, null, null, "Token validation failed: " + e.getMessage());
+       } catch (Exception e) {
+           return new ValidationResponseDto(false, null, null, "Internal validation error.");
+       }
+   }
+
+
+   @Override
+   public void invalidateToken(String token) {
+       try {
+           Claims claims = jwtUtil.parseToken(token);
+           tokenBlacklist.blacklistToken(claims, token);
+       } catch (JwtException e) {
+
+
+       }
+   }
+}
+*/
+
+package com.tuiasi.pos.idmservice.security;
+
+
+import com.tuiasi.pos.idmservice.persistence.domain.entities.InvalidatedTokenEntity;
+import com.tuiasi.pos.idmservice.persistence.repositories.InvalidatedTokenRepository;
+import io.jsonwebtoken.Claims;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.scheduling.annotation.EnableScheduling;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+
+
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.Date;
+
+
+@Service
+@EnableScheduling
+public class TokenBlacklistService {
+
+
+   private final InvalidatedTokenRepository repository;
+
+
+   @Autowired
+   public TokenBlacklistService(InvalidatedTokenRepository repository) {
+       this.repository = repository;
+   }
+
+
+   public void blacklistToken(Claims claims) {
+       String jti = claims.getId();
+       Date expirationDate = claims.getExpiration();
+
+
+       LocalDateTime expiresAt = Instant.ofEpochMilli(expirationDate.getTime())
+               .atZone(ZoneId.systemDefault())
+               .toLocalDateTime();
+
+
+       InvalidatedTokenEntity token = new InvalidatedTokenEntity();
+       token.setJti(jti);
+       token.setInvalidatedAt(LocalDateTime.now());
+       token.setExpiresAt(expiresAt);
+
+
+       repository.save(token);
+   }
+
+
+
+
+   public boolean isBlacklisted(String jti) {
+       return repository.existsByJti(jti);
+   }
+
+
+   @Scheduled(fixedRate = 3600000)
+   public void cleanBlacklist() {
+       repository.deleteByExpiresAtBefore(LocalDateTime.now());
+   }
+}
+
+package com.tuiasi.pos.idmservice.services.impl;
+
+
+import com.tuiasi.pos.idmservice.persistence.domain.dtos.LoginRequestDto;
+import com.tuiasi.pos.idmservice.persistence.domain.dtos.TokenResponseDto;
+import com.tuiasi.pos.idmservice.persistence.domain.dtos.ValidationResponseDto;
+import com.tuiasi.pos.idmservice.persistence.domain.entities.UserEntity;
+import com.tuiasi.pos.idmservice.persistence.repositories.UserRepository;
+import com.tuiasi.pos.idmservice.security.JwtService;
+import com.tuiasi.pos.idmservice.security.TokenBlacklistService;
+import com.tuiasi.pos.idmservice.services.AuthService;
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.ExpiredJwtException;
+import io.jsonwebtoken.JwtException;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+
+
+@Service
+public class AuthServiceImpl implements AuthService {
+
+
+   private final UserRepository userRepository;
+   private final PasswordEncoder passwordEncoder;
+   private final JwtService jwtService;
+   private final TokenBlacklistService blacklistService;
+
+
+   public AuthServiceImpl(UserRepository userRepository,
+                          PasswordEncoder passwordEncoder,
+                          JwtService jwtService,
+                          TokenBlacklistService blacklistService) {
+       this.userRepository = userRepository;
+       this.passwordEncoder = passwordEncoder;
+       this.jwtService = jwtService;
+       this.blacklistService = blacklistService;
+   }
+
+
+   @Override
+   public TokenResponseDto login(LoginRequestDto request) {
+       if (request.getEmail() == null || request.getPassword() == null) {
+           return new TokenResponseDto(null, false, "Missing credentials");
+       }
+
+
+       UserEntity user = userRepository.findByEmail(request.getEmail()).orElse(null);
+       if (user == null) {
+           return new TokenResponseDto(null, false, "Invalid email or password");
+       }
+
+
+       if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
+           return new TokenResponseDto(null, false, "Invalid email or password");
+       }
+
+
+       String token = jwtService.generateToken(user);
+       return new TokenResponseDto(token, true, "OK");
+   }
+
+
+   @Override
+   public ValidationResponseDto validateToken(String token) {
+       if (token == null || token.isBlank()) {
+           return new ValidationResponseDto(false, false, null, null, "Missing token");
+       }
+
+
+       try {
+           Claims claims = jwtService.parseToken(token);
+
+
+           String jti = claims.getId();
+           if (blacklistService.isBlacklisted(jti)) {
+               return new ValidationResponseDto(false, false, null, null, "Token blacklisted");
+           }
+
+
+           Long userId = Long.valueOf(claims.getSubject());
+           String role = claims.get("role", String.class);
+
+
+           return new ValidationResponseDto(true, false, userId, role, "VALID");
+
+
+       } catch (ExpiredJwtException ex) {
+           Claims claims = ex.getClaims();
+           if (claims != null) {
+               blacklistService.blacklistToken(claims);
+           }
+           return new ValidationResponseDto(false, true, null, null, "EXPIRED");
+
+
+       } catch (JwtException ex) {
+           return new ValidationResponseDto(false, false, null, null, "INVALID");
+       }
+   }
+
+
+   @Override
+   public void logout(String token) {
+       if (token == null || token.isBlank()) return;
+
+
+       try {
+           Claims claims = jwtService.parseToken(token);
+           blacklistService.blacklistToken(claims);
+       } catch (ExpiredJwtException ex) {
+           if (ex.getClaims() != null) {
+               blacklistService.blacklistToken(ex.getClaims());
+           }
+       } catch (JwtException ignored) {
+       }
+   }
+}
+
+package com.tuiasi.pos.idmservice.services.impl;
+
+
+import com.tuiasi.pos.idmservice.persistence.domain.dtos.CreateUserRequest;
+import com.tuiasi.pos.idmservice.persistence.domain.dtos.UpdateUserRequest;
+import com.tuiasi.pos.idmservice.persistence.domain.dtos.UserDto;
+import com.tuiasi.pos.idmservice.persistence.domain.entities.UserEntity;
+import com.tuiasi.pos.idmservice.persistence.repositories.UserRepository;
+import com.tuiasi.pos.idmservice.services.UserService;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+
+
+import java.util.List;
+
+
+@Service
+public class UserServiceImpl implements UserService {
+
+
+   private final UserRepository repo;
+   private final PasswordEncoder encoder;
+
+
+   public UserServiceImpl(UserRepository repo, PasswordEncoder encoder) {
+       this.repo = repo;
+       this.encoder = encoder;
+   }
+
+
+   private static UserDto toDto(UserEntity u) {
+       return new UserDto(u.getId(), u.getEmail(), u.getRole());
+   }
+
+
+   @Override
+   public List<UserDto> findAll() {
+       return repo.findAll().stream().map(UserServiceImpl::toDto).toList();
+   }
+
+
+   @Override
+   public UserDto create(CreateUserRequest req) {
+       if (req.email() == null || req.email().isBlank()) throw new IllegalArgumentException("Email required");
+       if (req.password() == null || req.password().isBlank()) throw new IllegalArgumentException("Password required");
+       if (req.role() == null) throw new IllegalArgumentException("Role required");
+
+
+       String email = req.email().trim().toLowerCase();
+       if (repo.existsByEmail(email)) throw new IllegalStateException("Email already exists");
+
+
+       UserEntity u = UserEntity.builder()
+               .email(email)
+               .password(encoder.encode(req.password()))
+               .role(req.role())
+               .build();
+
+
+       return toDto(repo.save(u));
+   }
+
+
+   @Override
+   public UserDto update(Long id, UpdateUserRequest req) {
+       UserEntity u = repo.findById(id).orElseThrow(() -> new IllegalStateException("User not found"));
+
+
+       if (req.email() != null && !req.email().isBlank()) {
+           String email = req.email().trim().toLowerCase();
+           if (!email.equalsIgnoreCase(u.getEmail()) && repo.existsByEmail(email)) {
+               throw new IllegalStateException("Email already exists");
+           }
+           u.setEmail(email);
+       }
+
+
+       if (req.role() != null) {
+           u.setRole(req.role());
+       }
+
+
+       if (req.password() != null && !req.password().isBlank()) {
+           u.setPassword(encoder.encode(req.password()));
+       }
+
+
+       return toDto(repo.save(u));
+   }
+
+
+   @Override
+   public void delete(Long id) {
+       if (!repo.existsById(id)) throw new IllegalStateException("User not found");
+       repo.deleteById(id);
+   }
+}
+
+package com.tuiasi.pos.idmservice.services;
+
+
+import com.tuiasi.pos.idmservice.persistence.domain.dtos.LoginRequestDto;
+import com.tuiasi.pos.idmservice.persistence.domain.dtos.TokenResponseDto;
+import com.tuiasi.pos.idmservice.persistence.domain.dtos.ValidationResponseDto;
+
+
+public interface AuthService {
+   TokenResponseDto login(LoginRequestDto request);
+   ValidationResponseDto validateToken(String token);
+   void logout(String token);
+}
+
+package com.tuiasi.pos.idmservice.services;
+
+
+import com.tuiasi.pos.idmservice.persistence.domain.dtos.CreateUserRequest;
+import com.tuiasi.pos.idmservice.persistence.domain.dtos.UpdateUserRequest;
+import com.tuiasi.pos.idmservice.persistence.domain.dtos.UserDto;
+
+
+import java.util.List;
+
+
+public interface UserService {
+   List<UserDto> findAll();
+   UserDto create(CreateUserRequest req);
+   UserDto update(Long id, UpdateUserRequest req);
+   void delete(Long id);
+}
+
+
+
